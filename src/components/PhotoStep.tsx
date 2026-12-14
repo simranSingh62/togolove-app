@@ -3,9 +3,11 @@ import { useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { deletePhoto, uploadPhoto } from "../api/photos";
@@ -19,18 +21,35 @@ const SLOTS = [1, 2, 3, 4, 5];
 
 type SlotState = { uri: string | null; busy: boolean };
 
-export default function PhotoStep(props: {
-  onBack: () => void;
-  onNext: (uris: string[]) => void;
-}) {
-  const t = useT();
-  const [slots, setSlots] = useState<Record<number, SlotState>>({
+function buildInitialSlots(
+  initialPhotos?: { slot: number; url: string }[],
+): Record<number, SlotState> {
+  const slots: Record<number, SlotState> = {
     1: { uri: null, busy: false },
     2: { uri: null, busy: false },
     3: { uri: null, busy: false },
     4: { uri: null, busy: false },
     5: { uri: null, busy: false },
-  });
+  };
+  for (const ph of initialPhotos ?? []) {
+    if (slots[ph.slot]) {
+      slots[ph.slot] = { uri: ph.url, busy: false };
+    }
+  }
+  return slots;
+}
+
+export default function PhotoStep(props: {
+  onBack: () => void;
+  onNext: (uris: string[]) => void;
+  initialPhotos?: { slot: number; url: string }[];
+}) {
+  const t = useT();
+  const { width } = useWindowDimensions();
+  const twoCols = width < 480;
+  const [slots, setSlots] = useState<Record<number, SlotState>>(() =>
+    buildInitialSlots(props.initialPhotos),
+  );
   const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
 
@@ -44,25 +63,35 @@ export default function PhotoStep(props: {
     setError(null);
     setDetail(null);
     try {
+      if (Platform.OS !== "web") {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) {
+          setError(t("photos.permDenied"));
+          return;
+        }
+      }
+
       const res = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
         quality: 1,
       });
-      if (res.canceled) return;
+      if (res.canceled || !res.assets?.length) return;
 
       const asset = res.assets[0];
-      if (Math.min(asset.width, asset.height) < MIN_SIDE) {
+      patch(slot, { busy: true });
+      const out = await compressImage(
+        asset.uri,
+        asset.width ?? 0,
+        asset.height ?? 0,
+      );
+      if (Math.min(out.width, out.height) < MIN_SIDE) {
+        patch(slot, { busy: false });
         setError(t("photos.tooSmall"));
         return;
       }
-
-      patch(slot, { busy: true });
-      const out = await compressImage(asset.uri, asset.width, asset.height);
-      console.log("PHOTO", slot, out.width, "x", out.height);
       await uploadPhoto(slot, out.uri);
       patch(slot, { uri: out.uri, busy: false });
     } catch (e) {
-      console.log("PHOTO ERROR", e);
       patch(slot, { busy: false });
       setError(t("photos.fail"));
       setDetail(e instanceof Error ? e.message : String(e));
@@ -94,7 +123,7 @@ export default function PhotoStep(props: {
           return (
             <Pressable
               key={slot}
-              style={styles.slot}
+              style={[styles.slot, twoCols && styles.slotTwoCols]}
               onPress={() => !s.busy && !s.uri && pick(slot)}
             >
               {s.uri ? (
@@ -128,7 +157,7 @@ export default function PhotoStep(props: {
       </View>
 
       {error && <Text style={styles.error}>{error}</Text>}
-      {__DEV__ && detail ? (
+      {detail ? (
         <Text style={styles.detail}>
           {t("photos.tech")} {detail}
         </Text>
@@ -173,6 +202,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
+  },
+  slotTwoCols: {
+    width: "48%",
   },
   img: { width: "100%", height: "100%" },
   plus: { color: light.gold, fontSize: 30, lineHeight: 32 },

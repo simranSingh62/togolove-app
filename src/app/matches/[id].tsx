@@ -20,11 +20,13 @@ import {
   SecondaryButton,
 } from "../../components/ui";
 import { fonts, light } from "../../config/theme";
+import { useT } from "../../i18n";
 import type { Match } from "../../types/matches";
-import { formatDate, LOOKING_LABEL } from "../../types/matches";
+import { formatDate } from "../../types/matches";
 
 export default function MatchDetail() {
   const router = useRouter();
+  const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [match, setMatch] = useState<Match | null>(null);
@@ -32,6 +34,40 @@ export default function MatchDetail() {
   const [confirm, setConfirm] = useState<"accepted" | "declined" | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [phoneRevealed, setPhoneRevealed] = useState(false);
+  const [revealingPhone, setRevealingPhone] = useState(false);
+
+  async function revealUnlockedPhone() {
+    if (!match?.phone_unlocked || revealingPhone) return;
+    setRevealingPhone(true);
+    try {
+      const res = await apiRequest<{
+        data: { phone_unlocked: boolean; phone: string | null };
+      }>("POST", `/me/matches/${match.id}/exchange-phone`);
+      if (res.data.phone_unlocked) {
+        setMatch((prev) =>
+          prev && prev.partner
+            ? {
+                ...prev,
+                phone_unlocked: true,
+                partner: {
+                  ...prev.partner,
+                  contact: {
+                    phone: res.data.phone,
+                    tiktok_username: prev.partner.contact?.tiktok_username ?? "",
+                  },
+                },
+              }
+            : prev,
+        );
+        setPhoneRevealed(true);
+      }
+    } catch {
+      if (match?.partner?.contact?.phone) setPhoneRevealed(true);
+    } finally {
+      setRevealingPhone(false);
+    }
+  }
 
   const load = useCallback(async () => {
     try {
@@ -41,14 +77,30 @@ export default function MatchDetail() {
     } catch (err) {
       const api = asApiError(err);
       setLoadError(
-        api.status === 404 ? "Mise en relation introuvable." : api.message,
+        api.status === 404 ? t("match.notFound") : api.message,
       );
     }
-  }, [id]);
+  }, [id, t]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    let active = true;
+    apiRequest<{ data: Match }>("GET", `/me/matches/${id}`)
+      .then((res) => {
+        if (!active) return;
+        setMatch(res.data);
+        setLoadError(null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        const api = asApiError(err);
+        setLoadError(
+          api.status === 404 ? t("match.notFound") : api.message,
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, t]);
 
   const confirmed = match?.status === "both_accepted";
 
@@ -85,9 +137,7 @@ export default function MatchDetail() {
       setConfirm(null);
       if (api.status === 409) {
         setMessage(
-          api.code === "match_expired"
-            ? "Cette mise en relation a expiré."
-            : "Vous avez déjà répondu, ou cette mise en relation n’est plus disponible.",
+          api.code === "match_expired" ? t("match.expired") : t("match.conflict"),
         );
         await load();
       } else {
@@ -110,12 +160,12 @@ export default function MatchDetail() {
   return (
     <Screen>
       <Link href="/matches" replace style={styles.back}>
-        ← Mes mises en relation
+        {t("matches.back")}
       </Link>
 
       {!match && !loadError && (
         <Card>
-          <Text style={styles.muted}>Chargement...</Text>
+          <Text style={styles.muted}>{t("common.loading")}</Text>
         </Card>
       )}
 
@@ -127,44 +177,42 @@ export default function MatchDetail() {
 
       {match && unavailable && (
         <Card>
-          <Text style={styles.muted}>
-            Cette mise en relation n’est plus disponible.
-          </Text>
+          <Text style={styles.muted}>{t("matches.unavailable")}</Text>
         </Card>
       )}
 
       {match && p && !unavailable && (
         <>
           <PageTitle>
-            {p.first_name}, {p.age} ans
+            {p.first_name}, {p.age} {t("common.years")}
           </PageTitle>
 
           <Card>
             <View style={styles.infoRow}>
-              <Text style={styles.infoKey}>Ville</Text>
+              <Text style={styles.infoKey}>{t("match.city")}</Text>
               <Text style={styles.infoVal}>
                 {p.city} · {p.country_of_residence}
               </Text>
             </View>
             <View style={styles.infoRow}>
-              <Text style={styles.infoKey}>Profession</Text>
+              <Text style={styles.infoKey}>{t("match.profession")}</Text>
               <Text style={styles.infoVal}>{p.profession}</Text>
             </View>
             <View style={styles.infoRow}>
-              <Text style={styles.infoKey}>Recherche</Text>
-              <Text style={styles.infoVal}>{LOOKING_LABEL[p.looking_for]}</Text>
+              <Text style={styles.infoKey}>{t("match.looking")}</Text>
+              <Text style={styles.infoVal}>{t(`looking.${p.looking_for}`)}</Text>
             </View>
 
             {match.admin_note ? (
               <View style={styles.note}>
-                <Text style={styles.noteLabel}>Note de l’équipe TOGOLOVE</Text>
+                <Text style={styles.noteLabel}>{t("match.note")}</Text>
                 <Text style={styles.noteText}>{match.admin_note}</Text>
               </View>
             ) : null}
 
             {match.status === "awaiting_consent" && match.expires_at && (
               <Text style={styles.deadline}>
-                À répondre avant le {formatDate(match.expires_at)}
+                {t("matches.replyBefore")} {formatDate(match.expires_at)}
               </Text>
             )}
 
@@ -173,11 +221,11 @@ export default function MatchDetail() {
             {canRespond && confirm === null && (
               <ButtonRow>
                 <SecondaryButton
-                  title="Refuser"
+                  title={t("match.decline")}
                   onPress={() => setConfirm("declined")}
                 />
                 <PrimaryButton
-                  title="Accepter"
+                  title={t("match.accept")}
                   onPress={() => setConfirm("accepted")}
                 />
               </ButtonRow>
@@ -187,16 +235,16 @@ export default function MatchDetail() {
               <View style={styles.confirmBox}>
                 <Text style={styles.confirmText}>
                   {confirm === "accepted"
-                    ? "Confirmer que vous acceptez cette mise en relation ? Votre réponse est définitive."
-                    : "Confirmer que vous refusez cette mise en relation ? Votre réponse est définitive."}
+                    ? t("match.confirmAccept")
+                    : t("match.confirmDecline")}
                 </Text>
                 <ButtonRow>
                   <SecondaryButton
-                    title="Annuler"
+                    title={t("common.cancel")}
                     onPress={() => setConfirm(null)}
                   />
                   <PrimaryButton
-                    title={submitting ? "Envoi..." : "Confirmer"}
+                    title={submitting ? t("match.sending") : t("match.confirm")}
                     disabled={submitting}
                     onPress={() => respond(confirm)}
                   />
@@ -206,10 +254,7 @@ export default function MatchDetail() {
 
             {waitingOther && (
               <View style={styles.confirmBox}>
-                <Text style={styles.confirmText}>
-                  Vous avez accepté. Nous vous informerons dès que l’autre
-                  personne aura répondu.
-                </Text>
+                <Text style={styles.confirmText}>{t("match.waitingOther")}</Text>
               </View>
             )}
           </Card>
@@ -218,12 +263,21 @@ export default function MatchDetail() {
             <>
               <Card>
                 <Text style={styles.sectionTitle}>
-                  Mise en relation confirmée
+                  {t("match.confirmedTitle")}
                 </Text>
-                <Text style={styles.muted}>
-                  Vous avez tous les deux accepté. Voici les photos et les
-                  coordonnées.
-                </Text>
+                <Text style={styles.muted}>{t("match.confirmedText")}</Text>
+
+                <ButtonRow>
+                  <PrimaryButton
+                    title={`${t("match.openChat")} · ${p.first_name}`}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/matches/chat",
+                        params: { id: String(match.id) },
+                      } as never)
+                    }
+                  />
+                </ButtonRow>
 
                 <View style={styles.grid}>
                   {[...p.photos]
@@ -232,23 +286,41 @@ export default function MatchDetail() {
                       <View key={ph.slot} style={styles.photoWrap}>
                         <Image source={{ uri: ph.url }} style={styles.photo} />
                         <View style={styles.pill}>
-                          <Text style={styles.pillText}>Photo {ph.slot}</Text>
+                          <Text style={styles.pillText}>
+                            {t("photos.label").replace("{n}", String(ph.slot))}
+                          </Text>
                         </View>
                       </View>
                     ))}
                 </View>
               </Card>
 
-              {p.contact && (
-                <Card>
-                  <Text style={styles.sectionTitle}>Coordonnées</Text>
+              <Card>
+                <Text style={styles.sectionTitle}>{t("match.contact")}</Text>
+                {!match.phone_unlocked ? (
+                  <Text style={styles.muted}>{t("match.phoneLockedNote")}</Text>
+                ) : phoneRevealed && p.contact?.phone ? (
                   <Pressable
                     style={styles.infoRow}
                     onPress={() => Linking.openURL(`tel:${p.contact?.phone}`)}
                   >
-                    <Text style={styles.infoKey}>Téléphone</Text>
+                    <Text style={styles.infoKey}>{t("app.f.phone")}</Text>
                     <Text style={styles.link}>{p.contact.phone}</Text>
                   </Pressable>
+                ) : (
+                  <View>
+                    <Text style={styles.muted}>{t("match.phoneUnlockedNote")}</Text>
+                    <ButtonRow>
+                      <PrimaryButton
+                        title={t("match.exchangePhoneBtn")}
+                        onPress={revealUnlockedPhone}
+                        disabled={revealingPhone}
+                      />
+                    </ButtonRow>
+                  </View>
+                )}
+
+                {p.contact?.tiktok_username ? (
                   <Pressable
                     style={styles.infoRow}
                     onPress={() =>
@@ -262,11 +334,9 @@ export default function MatchDetail() {
                       @{p.contact.tiktok_username}
                     </Text>
                   </Pressable>
-                  <Text style={styles.privacy}>
-                    Ces informations sont personnelles : ne les partagez pas.
-                  </Text>
-                </Card>
-              )}
+                ) : null}
+                <Text style={styles.privacy}>{t("match.privacy")}</Text>
+              </Card>
             </>
           )}
         </>

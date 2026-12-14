@@ -1,6 +1,13 @@
 import { statusDataFor, submitMock } from "./application";
 import { configMock } from "./config";
-import { getMatchMock, listMatchesMock, respondMock } from "./matches";
+import {
+  exchangeMatchPhoneMock,
+  getMatchMessagesMock,
+  getMatchMock,
+  listMatchesMock,
+  respondMock,
+  sendMatchMessageMock,
+} from "./matches";
 
 // Demo accounts (mock mode only): the part before "@" sets the status.
 // draft@test.com, pending@test.com, approved@test.com,
@@ -125,6 +132,19 @@ export function getMock(
     return respondMock(Number(respond[1]), String(b.decision));
   }
 
+  const chatMatch = /^\/me\/matches\/(\d+)\/messages$/.exec(path);
+  if (method === "GET" && chatMatch) {
+    return getMatchMessagesMock(Number(chatMatch[1]));
+  }
+  if (method === "POST" && chatMatch) {
+    return sendMatchMessageMock(Number(chatMatch[1]), String(b.body ?? ""));
+  }
+
+  const phoneMatch = /^\/me\/matches\/(\d+)\/exchange-phone$/.exec(path);
+  if (method === "POST" && phoneMatch) {
+    return exchangeMatchPhoneMock(Number(phoneMatch[1]));
+  }
+
   // DELETE /me/devices/{id} (push)
   if (method === "DELETE" && /^\/me\/devices\/\d+$/.test(path)) {
     return {
@@ -186,7 +206,19 @@ export function getMock(
       };
 
     case "POST /auth/forgot-password":
-      return {}; // 200 always (no user enumeration)
+      return { data: { message: "otp_sent" } };
+
+    case "POST /auth/verify-reset-otp": {
+      if (String(b.otp ?? "").trim() === "000000") {
+        throw apiError(422, "validation_error", "Invalid OTP", {
+          otp: ["Invalid or expired code."],
+        });
+      }
+      return { data: { valid: true } };
+    }
+
+    case "POST /auth/reset-password":
+      return { data: { message: "password_reset" } };
 
     case "GET /auth/me": {
       const s = statusDataFor(mockStatus);

@@ -12,6 +12,7 @@ import {
     Screen,
 } from "../components/ui";
 import { fonts, light } from "../config/theme";
+import { useT } from "../i18n";
 
 // Contract §11: POST /support/report  { subject (max 150), message (max 2000) }
 const SUBJECT_MAX = 150;
@@ -19,6 +20,7 @@ const MESSAGE_MAX = 2000;
 
 export default function Report() {
   const router = useRouter();
+  const t = useT();
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -33,8 +35,8 @@ export default function Report() {
 
   async function send() {
     const e: Record<string, string> = {};
-    if (!subject.trim()) e.subject = "Ce champ est obligatoire.";
-    if (!message.trim()) e.message = "Ce champ est obligatoire.";
+    if (!subject.trim()) e.subject = t("common.required");
+    if (!message.trim()) e.message = t("common.required");
     setErrors(e);
     setFormError(null);
     if (Object.keys(e).length > 0) return;
@@ -64,39 +66,33 @@ export default function Report() {
   return (
     <Screen>
       <Pressable onPress={goBack} accessibilityRole="button">
-        <Text style={styles.back}>← Réglages</Text>
+        <Text style={styles.back}>{t("language.back")}</Text>
       </Pressable>
 
-      <PageTitle>Signaler un problème</PageTitle>
+      <PageTitle>{t("settings.report")}</PageTitle>
 
       {sent ? (
         <Card>
-          <Text style={styles.okTitle}>Merci !</Text>
-          <Text style={styles.okText}>
-            Votre message a bien été envoyé. Notre équipe vous répondra dès que
-            possible.
-          </Text>
+          <Text style={styles.okTitle}>{t("report.okTitle")}</Text>
+          <Text style={styles.okText}>{t("report.okText")}</Text>
           <ButtonRow>
-            <PrimaryButton title="Retour aux réglages" onPress={goBack} />
+            <PrimaryButton title={t("report.backSettings")} onPress={goBack} />
           </ButtonRow>
         </Card>
       ) : (
         <Card>
-          <Text style={styles.intro}>
-            Décrivez le problème rencontré. Ne mentionnez pas votre mot de
-            passe.
-          </Text>
+          <Text style={styles.intro}>{t("report.intro")}</Text>
 
           <Grid>
             <Field
-              label="Objet"
+              label={t("report.subject")}
               value={subject}
               onChangeText={setSubject}
               maxLength={SUBJECT_MAX}
               error={errors.subject}
             />
             <Field
-              label="Message"
+              label={t("report.message")}
               value={message}
               onChangeText={setMessage}
               maxLength={MESSAGE_MAX}
@@ -112,7 +108,7 @@ export default function Report() {
 
           <ButtonRow>
             <PrimaryButton
-              title={sending ? "Envoi..." : "Envoyer"}
+              title={sending ? t("report.sending") : t("report.send")}
               disabled={sending}
               onPress={send}
             />

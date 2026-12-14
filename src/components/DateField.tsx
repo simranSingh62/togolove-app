@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { fonts, light } from "../config/theme";
 import { useT } from "../i18n";
+import { useIsNarrow } from "./ui";
 
 type Props = {
   label: string;
@@ -33,6 +34,7 @@ const display = (iso: string) => {
 };
 
 export default function DateField(props: Props) {
+  const narrow = useIsNarrow();
   const t = useT();
   const [open, setOpen] = useState(false);
   const [temp, setTemp] = useState<Date>(new Date(2000, 0, 1));
@@ -45,7 +47,7 @@ export default function DateField(props: Props) {
   }
 
   return (
-    <View style={props.half ? s.half : s.full}>
+    <View style={props.half && !narrow ? s.half : s.full}>
       <Text style={s.label}>{props.label}</Text>
 
       <Pressable

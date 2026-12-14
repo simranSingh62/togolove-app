@@ -2,6 +2,7 @@
   "expo": {
     "name": "TOGOLOVE",
     "slug": "togolove-app",
+    "owner": "togolove",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -9,7 +10,10 @@
     "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/images/icon.png",
-      "bundleIdentifier": "com.togolove.app"
+      "bundleIdentifier": "com.togolove.app",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.togolove.app",
@@ -19,7 +23,8 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": []
     },
     "web": {
       "output": "static",
@@ -37,6 +42,7 @@
       ],
       "@react-native-community/datetimepicker",
       "expo-font",
+      "expo-image-picker",
       "expo-secure-store",
       "expo-web-browser",
       [
@@ -44,6 +50,14 @@
         {
           "icon": "./assets/images/android-icon-monochrome.png",
           "color": "#4A0E21"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": false
+          }
         }
       ]
     ],
@@ -58,7 +72,7 @@
         }
       },
       "eas": {
-        "projectId": "737eae0d-1dd2-4e50-b4ad-318339db94b7"
+        "projectId": "c4688780-bb35-4bbb-9fd9-cdfca6b63efb"
       }
     }
   }

@@ -1,4 +1,5 @@
-import { ReactNode } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { ReactNode, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -6,39 +7,55 @@ import {
   Text,
   TextInput,
   TextInputProps,
+  useWindowDimensions,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { fonts, light } from "../config/theme";
+import type { AppTab } from "./AppNav";
+import AppNav from "./AppNav";
 import LanguageSwitch from "./LanguageSwitch";
 
 export type Option<T extends string> = { value: T; label: string };
 
-export function Screen(props: { children: ReactNode }) {
+export function useIsNarrow() {
+  return useWindowDimensions().width < 540;
+}
+
+export function Screen(props: { children: ReactNode; tab?: AppTab }) {
+  const narrow = useIsNarrow();
   return (
-    <ScrollView
-      style={s.screen}
-      contentContainerStyle={s.screenContent}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={s.column}>
-        <LanguageSwitch />
-        {props.children}
-      </View>
-    </ScrollView>
+    <SafeAreaView style={s.screen} edges={["top", "left", "right"]}>
+      <ScrollView
+        style={s.screen}
+        contentContainerStyle={[s.screenContent, narrow && s.screenContentNarrow]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={s.column}>
+          <LanguageSwitch />
+          {props.tab ? <AppNav active={props.tab} /> : null}
+          {props.children}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 export function PageTitle(props: { children: ReactNode; subtitle?: string }) {
+  const narrow = useIsNarrow();
   return (
     <View style={s.titleWrap}>
-      <Text style={s.pageTitle}>{props.children}</Text>
+      <Text style={[s.pageTitle, narrow && s.pageTitleNarrow]}>
+        {props.children}
+      </Text>
       {props.subtitle ? <Text style={s.subtitle}>{props.subtitle}</Text> : null}
     </View>
   );
 }
 
 export function Card(props: { children: ReactNode }) {
-  return <View style={s.card}>{props.children}</View>;
+  const narrow = useIsNarrow();
+  return <View style={[s.card, narrow && s.cardNarrow]}>{props.children}</View>;
 }
 
 export function Stepper(props: {
@@ -46,6 +63,8 @@ export function Stepper(props: {
   labels: string[];
   onStepPress?: (n: number) => void;
 }) {
+  const { width } = useWindowDimensions();
+  const compact = width < 440;
   return (
     <View style={s.stepper}>
       {props.labels.map((label, i) => {
@@ -56,10 +75,16 @@ export function Stepper(props: {
         return (
           <View key={label} style={[s.stepGroup, i > 0 && s.stepGrow]}>
             {i > 0 && (
-              <View style={[s.stepLine, (done || active) && s.stepLineOn]} />
+              <View
+                style={[
+                  s.stepLine,
+                  compact && s.stepLineCompact,
+                  (done || active) && s.stepLineOn,
+                ]}
+              />
             )}
             <Pressable
-              style={s.stepItem}
+              style={[s.stepItem, compact && s.stepItemCompact]}
               disabled={!canPress}
               onPress={() => props.onStepPress?.(n)}
             >
@@ -70,7 +95,13 @@ export function Stepper(props: {
                   {done ? "✓" : n}
                 </Text>
               </View>
-              <Text style={[s.stepLabel, active && s.stepLabelOn]}>
+              <Text
+                style={[
+                  s.stepLabel,
+                  compact && s.stepLabelCompact,
+                  active && s.stepLabelOn,
+                ]}
+              >
                 {label}
               </Text>
             </Pressable>
@@ -86,7 +117,8 @@ export function Grid(props: { children: ReactNode }) {
 }
 
 export function Row(props: { children: ReactNode }) {
-  return <View style={s.row}>{props.children}</View>;
+  const narrow = useIsNarrow();
+  return <View style={[s.row, narrow && s.rowNarrow]}>{props.children}</View>;
 }
 
 type FieldProps = TextInputProps & {
@@ -102,16 +134,45 @@ export function Field({
   hint,
   half,
   style,
+  secureTextEntry,
   ...rest
 }: FieldProps) {
+  const narrow = useIsNarrow();
+  const [revealed, setRevealed] = useState(false);
+  const isPassword = Boolean(secureTextEntry);
+
   return (
-    <View style={half ? s.half : s.full}>
+    <View style={half && !narrow ? s.half : s.full}>
       <Text style={s.label}>{label}</Text>
-      <TextInput
-        placeholderTextColor={light.textMuted}
-        style={[s.input, !!error && s.inputError, style]}
-        {...rest}
-      />
+      {isPassword ? (
+        <View style={[s.passwordBox, !!error && s.inputError]}>
+          <TextInput
+            placeholderTextColor={light.textMuted}
+            style={[s.passwordInput, style]}
+            secureTextEntry={!revealed}
+            {...rest}
+          />
+          <Pressable
+            onPress={() => setRevealed((v) => !v)}
+            hitSlop={8}
+            style={s.eyeBtn}
+            accessibilityRole="button"
+            accessibilityLabel={revealed ? "Hide password" : "Show password"}
+          >
+            <Ionicons
+              name={revealed ? "eye-off-outline" : "eye-outline"}
+              size={20}
+              color={light.textMuted}
+            />
+          </Pressable>
+        </View>
+      ) : (
+        <TextInput
+          placeholderTextColor={light.textMuted}
+          style={[s.input, !!error && s.inputError, style]}
+          {...rest}
+        />
+      )}
       {error ? (
         <Text style={s.error}>{error}</Text>
       ) : hint ? (
@@ -126,8 +187,9 @@ export function FixedField(props: {
   value: string;
   half?: boolean;
 }) {
+  const narrow = useIsNarrow();
   return (
-    <View style={props.half ? s.half : s.full}>
+    <View style={props.half && !narrow ? s.half : s.full}>
       <Text style={s.label}>{props.label}</Text>
       <View style={[s.input, s.fixed]}>
         <Text style={s.fixedText}>{props.value}</Text>
@@ -144,8 +206,9 @@ export function ChoiceField<T extends string>(props: {
   error?: string;
   half?: boolean;
 }) {
+  const narrow = useIsNarrow();
   return (
-    <View style={props.half ? s.half : s.full}>
+    <View style={props.half && !narrow ? s.half : s.full}>
       <Text style={s.label}>{props.label}</Text>
       <View style={s.chips}>
         {props.options.map((o) => {
@@ -216,7 +279,8 @@ export function SecondaryButton(props: {
 // works on Android). sans = 400, sansSemiBold = 600, sansBold = 700.
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: light.pageBg },
-  screenContent: { paddingHorizontal: 20, paddingVertical: 40 },
+  screenContent: { paddingHorizontal: 20, paddingVertical: 20 },
+  screenContentNarrow: { paddingHorizontal: 14, paddingVertical: 14 },
   column: { width: "100%", maxWidth: 640, alignSelf: "center" },
 
   titleWrap: { marginTop: 18, marginBottom: 14 },
@@ -226,6 +290,7 @@ const s = StyleSheet.create({
     color: light.pageGold,
     textAlign: "center",
   },
+  pageTitleNarrow: { fontSize: 25 },
   subtitle: {
     fontFamily: fonts.sans,
     color: light.pageMuted,
@@ -242,17 +307,20 @@ const s = StyleSheet.create({
     padding: 20,
     marginTop: 20,
   },
+  cardNarrow: { padding: 16, marginTop: 16 },
 
   stepper: { flexDirection: "row", alignItems: "center", paddingHorizontal: 4 },
   stepGroup: { flexDirection: "row", alignItems: "center" },
   stepGrow: { flex: 1 },
   stepItem: { flexDirection: "row", alignItems: "center", gap: 6 },
+  stepItemCompact: { flexDirection: "column", gap: 4 },
   stepLine: {
     flex: 1,
     height: 2,
     backgroundColor: light.pageLine,
     marginHorizontal: 8,
   },
+  stepLineCompact: { marginHorizontal: 4 },
   stepLineOn: { backgroundColor: light.pageGold },
   circle: {
     width: 28,
@@ -272,10 +340,12 @@ const s = StyleSheet.create({
   },
   circleTextOn: { color: light.onGold },
   stepLabel: { fontFamily: fonts.sans, color: light.pageMuted, fontSize: 12 },
+  stepLabelCompact: { fontSize: 11, textAlign: "center" },
   stepLabelOn: { fontFamily: fonts.sansSemiBold, color: light.pageText },
 
   grid: { gap: 16, marginTop: 16 },
   row: { flexDirection: "row", alignItems: "flex-start", gap: 16 },
+  rowNarrow: { flexDirection: "column" },
   full: { width: "100%" },
   half: { flex: 1, minWidth: 0 },
 
@@ -295,6 +365,29 @@ const s = StyleSheet.create({
     paddingVertical: 12,
     color: light.text,
     fontSize: 15,
+  },
+  passwordBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: light.white,
+    borderWidth: 1,
+    borderColor: light.border,
+    borderRadius: 10,
+  },
+  passwordInput: {
+    flex: 1,
+    fontFamily: fonts.sans,
+    paddingLeft: 14,
+    paddingRight: 8,
+    paddingVertical: 12,
+    color: light.text,
+    fontSize: 15,
+  },
+  eyeBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    justifyContent: "center",
+    alignItems: "center",
   },
   inputError: { borderColor: light.error, backgroundColor: light.errorBg },
   fixed: { backgroundColor: light.background, justifyContent: "center" },
@@ -352,7 +445,12 @@ const s = StyleSheet.create({
     lineHeight: 19,
   },
 
-  buttonRow: { flexDirection: "row", gap: 12, marginTop: 24 },
+  buttonRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+    marginTop: 24,
+  },
   btnPrimary: {
     flexGrow: 1,
     backgroundColor: light.gold,

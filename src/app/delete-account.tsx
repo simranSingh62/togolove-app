@@ -15,6 +15,7 @@ import {
 } from "../components/ui";
 import { ENV } from "../config/env";
 import { fonts, light } from "../config/theme";
+import { useT } from "../i18n";
 
 const DANGER = "#B3261E";
 
@@ -38,6 +39,7 @@ function DangerButton(props: {
 // Contract §9 / rule 9: POST /me/delete-request { password } -> 202
 export default function DeleteAccount() {
   const router = useRouter();
+  const t = useT();
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -53,7 +55,7 @@ export default function DeleteAccount() {
   function onContinue() {
     setFormError(null);
     if (!password) {
-      setPasswordError("Ce champ est obligatoire.");
+      setPasswordError(t("common.required"));
       return;
     }
     setPasswordError(null);
@@ -74,7 +76,7 @@ export default function DeleteAccount() {
       if (api.errors?.password) {
         setPasswordError(api.errors.password[0]);
       } else if (api.status === 429) {
-        setFormError("Trop de tentatives. Réessayez dans une minute.");
+        setFormError(t("login.tooMany"));
       } else {
         setFormError(api.message);
       }
@@ -87,43 +89,36 @@ export default function DeleteAccount() {
     <Screen>
       {!done && (
         <Pressable onPress={goBack} accessibilityRole="button">
-          <Text style={styles.back}>← Réglages</Text>
+          <Text style={styles.back}>{t("language.back")}</Text>
         </Pressable>
       )}
 
-      <PageTitle>Supprimer mon compte</PageTitle>
+      <PageTitle>{t("settings.delete")}</PageTitle>
 
       {done ? (
         <Card>
-          <Text style={styles.okTitle}>Demande enregistrée</Text>
-          <Text style={styles.text}>
-            Votre demande de suppression a bien été enregistrée. Vos données et
-            vos photos seront supprimées après un court délai. Vous avez été
-            déconnecté(e).
-          </Text>
+          <Text style={styles.okTitle}>{t("delete.okTitle")}</Text>
+          <Text style={styles.text}>{t("delete.okText")}</Text>
           <ButtonRow>
             <PrimaryButton
-              title="Retour à l’accueil"
+              title={t("delete.backHome")}
               onPress={() => router.replace("/")}
             />
           </ButtonRow>
         </Card>
       ) : (
         <Card>
-          <Text style={styles.text}>
-            Cette action est définitive. Vos données et vos photos seront
-            supprimées après un court délai.
-          </Text>
+          <Text style={styles.text}>{t("delete.warning")}</Text>
 
           <Grid>
             <Field
-              label="Mot de passe"
+              label={t("login.password")}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
               autoCapitalize="none"
               placeholder="••••••••"
-              hint="Entrez votre mot de passe pour confirmer."
+              hint={t("delete.hint")}
               error={passwordError ?? undefined}
             />
           </Grid>
@@ -132,24 +127,21 @@ export default function DeleteAccount() {
 
           {!confirming && (
             <ButtonRow>
-              <SecondaryButton title="Annuler" onPress={goBack} />
-              <PrimaryButton title="Continuer" onPress={onContinue} />
+              <SecondaryButton title={t("common.cancel")} onPress={goBack} />
+              <PrimaryButton title={t("common.continue")} onPress={onContinue} />
             </ButtonRow>
           )}
 
           {confirming && (
             <View style={styles.confirmBox}>
-              <Text style={styles.confirmText}>
-                Êtes-vous sûr(e) de vouloir supprimer votre compte ? Cette
-                action est définitive.
-              </Text>
+              <Text style={styles.confirmText}>{t("delete.confirmText")}</Text>
               <ButtonRow>
                 <SecondaryButton
-                  title="Non, revenir"
+                  title={t("delete.no")}
                   onPress={() => setConfirming(false)}
                 />
                 <DangerButton
-                  title={sending ? "Suppression..." : "Oui, supprimer"}
+                  title={sending ? t("delete.deleting") : t("delete.yes")}
                   disabled={sending}
                   onPress={onDelete}
                 />
@@ -158,9 +150,7 @@ export default function DeleteAccount() {
           )}
 
           {ENV.USE_MOCKS && (
-            <Text style={styles.demo}>
-              Démo : le mot de passe « wrongpass » simule une erreur.
-            </Text>
+            <Text style={styles.demo}>{t("delete.demo")}</Text>
           )}
         </Card>
       )}

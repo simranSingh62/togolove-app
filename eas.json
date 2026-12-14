@@ -10,21 +10,44 @@
     },
     "preview": {
       "distribution": "internal",
+      "credentialsSource": "remote",
       "android": {
         "buildType": "apk"
       },
       "ios": {
         "simulator": false
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://www.togolove.us",
+        "EXPO_PUBLIC_SITE_URL": "https://www.togolove.us",
+        "EXPO_PUBLIC_USE_MOCKS": "false"
       }
     },
     "production": {
       "autoIncrement": true,
+      "credentialsSource": "local",
       "android": {
         "buildType": "app-bundle"
+      },
+      "ios": {
+        "distribution": "store"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://www.togolove.us",
+        "EXPO_PUBLIC_SITE_URL": "https://www.togolove.us",
+        "EXPO_PUBLIC_USE_MOCKS": "false"
       }
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {
+        "appleTeamId": "3LR6D3R2J7",
+        "ascAppId": "6844860467",
+        "ascApiKeyPath": "./AuthKey_G7PV2H7QW3.p8",
+        "ascApiKeyId": "G7PV2H7QW3",
+        "ascApiKeyIssuerId": "f299e861-afc3-4b60-9cf5-026ec65ed477"
+      }
+    }
   }
 }

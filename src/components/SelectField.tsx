@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { fonts, light } from "../config/theme";
+import { useIsNarrow } from "./ui";
 import type { Option } from "./ui";
 
 // Use flag images instead of emoji: Windows browsers often render flag emoji
@@ -47,6 +48,7 @@ export default function SelectField<T extends string>(props: {
   emptyText?: string;
   showCountryFlags?: boolean;
 }) {
+  const narrow = useIsNarrow();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const selected = props.options.find((o) => o.value === props.value);
@@ -63,7 +65,7 @@ export default function SelectField<T extends string>(props: {
   }
 
   return (
-    <View style={props.half ? s.half : s.full}>
+    <View style={props.half && !narrow ? s.half : s.full}>
       <Text style={s.label}>{props.label}</Text>
 
       <Pressable

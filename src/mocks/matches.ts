@@ -1,4 +1,10 @@
-import type { Consent, LookingFor, Match, MatchStatus } from "../types/matches";
+import type {
+  Consent,
+  LookingFor,
+  Match,
+  MatchChatMessage,
+  MatchStatus,
+} from "../types/matches";
 import { PLACEHOLDERS } from "./placeholders";
 
 // Mock data in the shape of contract §11.
@@ -95,6 +101,9 @@ function view(m: Item): Match {
     proposed_at: m.proposed_at,
     expires_at: m.expires_at,
     admin_note: m.admin_note,
+    chat_enabled: both,
+    phone_unlocked: false,
+    messages_count: (mockMessages[m.id] ?? []).length,
     partner: {
       first_name: m.partner.first_name,
       age: m.partner.age,
@@ -102,7 +111,7 @@ function view(m: Item): Match {
       country_of_residence: m.partner.country_of_residence,
       profession: m.partner.profession,
       looking_for: m.partner.looking_for,
-      // Photos and contact only after both_accepted (contract privacy rule)
+      // Photos and chat after both_accepted; phone hidden until admin unlocks
       photos: both
         ? PLACEHOLDERS.map((url, i) => ({
             slot: i + 1,
@@ -111,10 +120,56 @@ function view(m: Item): Match {
           }))
         : [],
       contact: both
-        ? { phone: m.partner.phone, tiktok_username: m.partner.tiktok_username }
+        ? { phone: null, tiktok_username: m.partner.tiktok_username }
         : null,
     },
   };
+}
+
+const mockMessages: Record<number, MatchChatMessage[]> = {
+  33: [
+    {
+      id: 1,
+      sender: "partner",
+      sender_name: "Kossi",
+      body: "Bonjour ! Ravi de faire votre connaissance.",
+      created_at: "2026-12-01T10:00:00Z",
+    },
+  ],
+};
+
+export function getMatchMessagesMock(id: number) {
+  const m = find(id);
+  const list = mockMessages[id] ?? [];
+  return {
+    data: {
+      match_id: m.id,
+      partner_name: m.partner.first_name,
+      phone_unlocked: false,
+      partner_phone: null,
+      messages_count: list.length,
+      messages: list,
+    },
+  };
+}
+
+export function sendMatchMessageMock(id: number, body: string) {
+  find(id);
+  const list = mockMessages[id] ?? (mockMessages[id] = []);
+  const msg: MatchChatMessage = {
+    id: list.length + 1,
+    sender: "me",
+    sender_name: "Moi",
+    body: body.trim(),
+    created_at: new Date().toISOString(),
+  };
+  list.push(msg);
+  return { data: msg };
+}
+
+export function exchangeMatchPhoneMock(id: number) {
+  const m = find(id);
+  return { data: { phone_unlocked: true, phone: m.partner.phone } };
 }
 
 function find(id: number) {

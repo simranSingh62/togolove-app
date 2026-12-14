@@ -9,6 +9,7 @@ import {
     Text,
 } from "react-native";
 import { apiRequest } from "../api/client";
+import { useT } from "../i18n";
 
 const BG = "#4A0E21";
 const GOLD = "#D4AF6A";
@@ -21,6 +22,7 @@ type ConfigResponse = {
 // Contract §12B: blocking "Update required" screen with the store link.
 // There is no way out of this screen except updating the app.
 export default function UpdateRequired() {
+  const t = useT();
   const [url, setUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -44,15 +46,12 @@ export default function UpdateRequired() {
         accessibilityLabel="TOGOLOVE VIP Matchmaking"
       />
 
-      <Text style={styles.title}>Mise à jour requise</Text>
-      <Text style={styles.text}>
-        Une nouvelle version de TOGOLOVE est disponible. Mettez l’application à
-        jour pour continuer.
-      </Text>
+      <Text style={styles.title}>{t("update.title")}</Text>
+      <Text style={styles.text}>{t("update.text")}</Text>
 
       {url ? (
         <Pressable style={styles.btn} onPress={() => Linking.openURL(url)}>
-          <Text style={styles.btnText}>Mettre à jour</Text>
+          <Text style={styles.btnText}>{t("update.button")}</Text>
         </Pressable>
       ) : null}
     </ScrollView>

@@ -1,7 +1,6 @@
-import { Ionicons } from "@expo/vector-icons";
-import { Link, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { apiRequest } from "../api/client";
 import {
   ButtonRow,
@@ -26,6 +25,27 @@ type StatusData = {
 type StatusResponse = { data: StatusData };
 type ConfigResponse = {
   data: { fee_amount: number; fee_currency: string; support_email: string };
+};
+type ProfileData = {
+  full_name?: string;
+  date_of_birth?: string;
+  gender?: string;
+  country_of_residence?: string;
+  city?: string;
+  address?: string | null;
+  phone?: string;
+  profession?: string;
+  looking_for?: string;
+  preferred_age_min?: number;
+  preferred_age_max?: number;
+  tiktok_username?: string;
+};
+type ApplicationDetailResponse = {
+  data: {
+    status: string;
+    profile: ProfileData | null;
+    photos?: { slot: number; url: string }[];
+  };
 };
 
 type StepState = "done" | "current" | "todo" | "failed";
@@ -154,27 +174,47 @@ export default function Status() {
   const router = useRouter();
   const t = useT();
   const [live, setLive] = useState<StatusData | null>(null);
+  const [profile, setProfile] = useState<ProfileData | null>(null);
+  const [photos, setPhotos] = useState<{ slot: number; url: string }[]>([]);
   const [demo, setDemo] = useState<string | null>(null);
   const [fee, setFee] = useState<number | null>(null);
   const [supportEmail, setSupportEmail] = useState("");
+  const [hasMatches, setHasMatches] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [checking, setChecking] = useState(false);
 
-  async function loadStatus() {
+  const loadStatus = useCallback(async () => {
     try {
-      const res = await apiRequest<StatusResponse>(
-        "GET",
-        "/application/status",
-      );
+      const [res, appRes, matchesRes] = await Promise.all([
+        apiRequest<StatusResponse>("GET", "/application/status"),
+        apiRequest<ApplicationDetailResponse>("GET", "/application").catch(
+          () => null,
+        ),
+        apiRequest<{ data: unknown[] }>("GET", "/me/matches").catch(
+          () => null,
+        ),
+      ]);
       setLive(res.data);
+      if (appRes?.data) {
+        setProfile(appRes.data.profile);
+        setPhotos(appRes.data.photos ?? []);
+      }
+      if (matchesRes && Array.isArray(matchesRes.data)) {
+        setHasMatches(matchesRes.data.length > 0);
+      }
       setLoadError(false);
     } catch {
       setLoadError(true);
     }
-  }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadStatus();
+    }, [loadStatus]),
+  );
 
   useEffect(() => {
-    loadStatus();
     apiRequest<ConfigResponse>("GET", "/config")
       .then((res) => {
         setFee(res.data.fee_amount);
@@ -183,10 +223,9 @@ export default function Status() {
       .catch(() => {});
   }, []);
 
-  // Contract §12B: draft goes to the wizard, active goes to the matches
+  // Contract §12B: draft goes to the wizard
   useEffect(() => {
     if (live?.status === "draft") router.replace("/application");
-    if (live?.status === "active") router.replace("/matches");
   }, [live, router]);
 
   async function onCheckPayment() {
@@ -198,30 +237,13 @@ export default function Status() {
   const data = demo ? demoData(demo) : live;
   const info = data ? infoFor(data.status, fee, supportEmail, t) : null;
   const steps = data ? timelineFor(data.status, t) : [];
+  const chipKey = data
+    ? (`status.chip.${data.status}` as TranslationKey)
+    : "status.chip.pending";
 
   return (
-    <Screen>
-      <View style={styles.topBar}>
-        <Link href="/" replace style={styles.back}>
-          {t("common.home")}
-        </Link>
-        <Link href="/settings" asChild>
-          <Pressable
-            style={styles.settingsBtn}
-            accessibilityRole="link"
-            accessibilityLabel={t("settings.title")}
-          >
-            <Ionicons
-              name="settings-outline"
-              size={18}
-              color={light.pageGold}
-            />
-            <Text style={styles.back}>{t("settings.title")}</Text>
-          </Pressable>
-        </Link>
-      </View>
-
-      <PageTitle>{t("app.title")}</PageTitle>
+    <Screen tab="profile">
+      <PageTitle>{t("profile.pageTitle")}</PageTitle>
 
       {ENV.USE_MOCKS && (
         <View style={styles.demo}>
@@ -258,6 +280,13 @@ export default function Status() {
 
         {data && info && (
           <>
+            <View style={styles.badgeWrap}>
+              <View style={styles.statusBadge}>
+                <Text style={styles.statusBadgeText}>
+                  {t("profile.statusLabel")}: {t(chipKey)}
+                </Text>
+              </View>
+            </View>
             <Text style={styles.statusTitle}>{info.title}</Text>
             <Text style={styles.sub}>{info.text}</Text>
 
@@ -319,13 +348,27 @@ export default function Status() {
               </View>
             )}
 
-            {data.status === "approved" && data.can_pay && (
+            {data.can_pay &&
+              (data.status === "approved" || data.status === "payment_pending") && (
               <ButtonRow>
                 <PrimaryButton
                   title={
                     fee ? `${t("payment.pay")} ${money(fee)}` : t("payment.pay")
                   }
                   onPress={() => router.push("/payment")}
+                />
+              </ButtonRow>
+            )}
+
+            {data.status === "pending" && (
+              <ButtonRow>
+                <SecondaryButton
+                  title={checking ? t("status.checking") : t("profile.refresh")}
+                  onPress={onCheckPayment}
+                />
+                <PrimaryButton
+                  title={t("nav.explore")}
+                  onPress={() => router.replace("/matches")}
                 />
               </ButtonRow>
             )}
@@ -338,9 +381,107 @@ export default function Status() {
                 />
               </ButtonRow>
             )}
+
+            {(data.status === "active" || hasMatches) && (
+              <ButtonRow>
+                <PrimaryButton
+                  title={t("matches.title")}
+                  onPress={() => router.replace("/matches")}
+                />
+              </ButtonRow>
+            )}
           </>
         )}
       </Card>
+
+      {profile && (
+        <Card>
+          <Text style={styles.profileHeading}>{t("profile.detailsTitle")}</Text>
+          {profile.full_name ? (
+            <View style={styles.infoRow}>
+              <Text style={styles.infoKey}>{t("app.f.fullName")}</Text>
+              <Text style={styles.infoVal}>{profile.full_name}</Text>
+            </View>
+          ) : null}
+          {profile.city || profile.country_of_residence ? (
+            <View style={styles.infoRow}>
+              <Text style={styles.infoKey}>{t("app.review.residence")}</Text>
+              <Text style={styles.infoVal}>
+                {[profile.city, profile.country_of_residence]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </Text>
+            </View>
+          ) : null}
+          {profile.address ? (
+            <View style={styles.infoRow}>
+              <Text style={styles.infoKey}>{t("app.f.address")}</Text>
+              <Text style={styles.infoVal}>{profile.address}</Text>
+            </View>
+          ) : null}
+          {profile.phone ? (
+            <View style={styles.infoRow}>
+              <Text style={styles.infoKey}>{t("app.f.phone")}</Text>
+              <Text style={styles.infoVal}>{profile.phone}</Text>
+            </View>
+          ) : null}
+          {profile.profession ? (
+            <View style={styles.infoRow}>
+              <Text style={styles.infoKey}>{t("app.f.profession")}</Text>
+              <Text style={styles.infoVal}>{profile.profession}</Text>
+            </View>
+          ) : null}
+          {profile.looking_for ? (
+            <View style={styles.infoRow}>
+              <Text style={styles.infoKey}>{t("app.f.looking")}</Text>
+              <Text style={styles.infoVal}>
+                {t(`looking.${profile.looking_for}` as TranslationKey)}
+              </Text>
+            </View>
+          ) : null}
+          {profile.preferred_age_min && profile.preferred_age_max ? (
+            <View style={styles.infoRow}>
+              <Text style={styles.infoKey}>{t("app.review.prefAge")}</Text>
+              <Text style={styles.infoVal}>
+                {profile.preferred_age_min} – {profile.preferred_age_max}{" "}
+                {t("common.years")}
+              </Text>
+            </View>
+          ) : null}
+          {profile.tiktok_username ? (
+            <View style={styles.infoRow}>
+              <Text style={styles.infoKey}>TikTok</Text>
+              <Text style={styles.infoVal}>
+                @{profile.tiktok_username.replace(/^@/, "")}
+              </Text>
+            </View>
+          ) : null}
+
+          {photos.length > 0 && (
+            <>
+              <Text style={styles.photosLabel}>{t("profile.photosTitle")}</Text>
+              <View style={styles.thumbs}>
+                {[...photos]
+                  .sort((a, b) => a.slot - b.slot)
+                  .map((p) => (
+                    <Image
+                      key={p.slot}
+                      source={{ uri: p.url }}
+                      style={styles.thumb}
+                    />
+                  ))}
+              </View>
+            </>
+          )}
+
+          <ButtonRow>
+            <SecondaryButton
+              title={t("settings.editProfile")}
+              onPress={() => router.push("/edit-profile")}
+            />
+          </ButtonRow>
+        </Card>
+      )}
     </Screen>
   );
 }
@@ -352,7 +493,50 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
-  settingsBtn: { flexDirection: "row", alignItems: "center", gap: 6 },
+  badgeWrap: { alignItems: "center", marginBottom: 10 },
+  statusBadge: {
+    backgroundColor: light.goldSoft,
+    borderWidth: 1,
+    borderColor: light.gold,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+  },
+  statusBadgeText: {
+    fontFamily: fonts.sansBold,
+    color: light.goldDark,
+    fontSize: 12,
+  },
+  profileHeading: {
+    fontFamily: fonts.serif,
+    fontSize: 19,
+    color: light.text,
+    marginBottom: 8,
+  },
+  infoRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 8,
+    gap: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: light.border,
+  },
+  infoKey: { fontFamily: fonts.sans, color: light.textMuted, fontSize: 13 },
+  infoVal: {
+    fontFamily: fonts.sansSemiBold,
+    color: light.text,
+    fontSize: 13,
+    flexShrink: 1,
+    textAlign: "right",
+  },
+  photosLabel: {
+    fontFamily: fonts.sansSemiBold,
+    color: light.text,
+    fontSize: 13,
+    marginTop: 14,
+  },
+  thumbs: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
+  thumb: { width: "18%", aspectRatio: 3 / 4, borderRadius: 8 },
 
   demo: { marginTop: 4 },
   demoLabel: {

@@ -15,7 +15,13 @@ export type ApiError = {
 
 export function asApiError(e: unknown): ApiError {
   if (e && typeof e === "object" && "code" in e) return e as ApiError;
-  return { message: "Une erreur est survenue. Réessayez.", code: "unknown" };
+  return {
+    message:
+      getLocale() === "en"
+        ? "An error occurred. Please try again."
+        : "Une erreur est survenue. Réessayez.",
+    code: "unknown",
+  };
 }
 
 export async function apiRequest<T>(
@@ -44,7 +50,10 @@ export async function apiRequest<T>(
     });
   } catch {
     throw {
-      message: "Pas de connexion internet. Vérifiez votre réseau et réessayez.",
+      message:
+        getLocale() === "en"
+          ? "No internet connection. Check your network and try again."
+          : "Pas de connexion internet. Vérifiez votre réseau et réessayez.",
       code: "network_error",
     } as ApiError;
   }

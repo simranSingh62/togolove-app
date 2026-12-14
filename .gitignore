@@ -44,3 +44,7 @@ example
 
 .vercel
 .env*
+
+# EAS local iOS signing credentials
+credentials.json
+ios-certs/

@@ -8,12 +8,12 @@ import { clearToken } from "../auth/session";
 import { unregisterPush } from "../push/notifications";
 
 import { Card, PageTitle, Screen } from "../components/ui";
+import { ENV } from "../config/env";
 import { fonts, light } from "../config/theme";
 import type { TranslationKey } from "../i18n";
 import { useLocale, useT } from "../i18n";
 
-// Pages of the TOGOLOVE website
-const SITE = "https://togolove-cahr.vercel.app";
+const SITE = ENV.SITE_URL;
 
 const LEGAL: { key: TranslationKey; url: string }[] = [
   { key: "settings.terms", url: `${SITE}/conditions` },
@@ -113,7 +113,7 @@ export default function Settings() {
   }
 
   return (
-    <Screen>
+    <Screen tab="settings">
       <Pressable onPress={goBack} accessibilityRole="button">
         <Text style={styles.back}>{t("settings.back")}</Text>
       </Pressable>
@@ -122,6 +122,12 @@ export default function Settings() {
 
       <Card>
         <Text style={styles.section}>{t("settings.preferences")}</Text>
+
+        <RowItem
+          label={t("settings.editProfile")}
+          sub={t("settings.editProfileSub")}
+          onPress={() => router.push("/edit-profile")}
+        />
 
         <RowItem
           label={t("settings.language")}

@@ -5,9 +5,9 @@ export function routeForStatus(status: string): Href {
   switch (status) {
     case "draft":
       return "/application";
+    case "pending":
     case "active":
       return "/matches";
-    case "pending":
     case "rejected":
     case "approved":
     case "payment_pending":

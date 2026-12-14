@@ -14,11 +14,11 @@ import {
   PrimaryButton,
   Screen,
 } from "../components/ui";
+import { ENV } from "../config/env";
 import { fonts, light } from "../config/theme";
-import { useT } from "../i18n";
+import { getLocale, useT } from "../i18n";
 
-// Pages of the TOGOLOVE website (made by the other developer)
-const SITE = "https://togolove-cahr.vercel.app";
+const SITE = ENV.SITE_URL;
 
 type AuthResponse = {
   data: {
@@ -37,6 +37,7 @@ export default function Register() {
   const router = useRouter();
   const t = useT();
   const [email, setEmail] = useState("");
+  const [address, setAddress] = useState("");
   const [password, setPassword] = useState("");
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -50,6 +51,7 @@ export default function Register() {
 
   const canSubmit =
     email.length > 0 &&
+    address.trim().length >= 3 &&
     password.length >= 8 &&
     password === passwordConfirmation &&
     acceptedTerms &&
@@ -62,6 +64,8 @@ export default function Register() {
     try {
       const res = await apiRequest<AuthResponse>("POST", "/auth/register", {
         email: email.trim(),
+        address: address.trim(),
+        locale: getLocale(),
         password,
         password_confirmation: passwordConfirmation,
         accepted_terms: acceptedTerms,
@@ -74,6 +78,7 @@ export default function Register() {
       if (api.status === 422 && api.errors) {
         setErrors({
           email: api.errors.email?.[0],
+          address: api.errors.address?.[0],
           password: api.errors.password?.[0],
         });
       } else if (api.status === 429) {
@@ -115,6 +120,13 @@ export default function Register() {
             keyboardType="email-address"
             autoCapitalize="none"
             error={errors.email}
+          />
+          <Field
+            label={t("register.address")}
+            value={address}
+            onChangeText={setAddress}
+            placeholder={t("register.addressPlaceholder")}
+            error={errors.address}
           />
           <Field
             label={t("login.password")}

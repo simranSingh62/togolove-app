@@ -10,6 +10,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { asApiError } from "../api/client";
 import { bootstrap } from "../auth/bootstrap";
 import LanguageSwitch from "../components/LanguageSwitch";
@@ -52,9 +53,28 @@ export default function Welcome() {
   }
 
   useEffect(() => {
-    if (!gateDone) run();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (gateDone) return;
+    let active = true;
+    bootstrap()
+      .then((result) => {
+        if (!active) return;
+        gateDone = true;
+        if (result.kind === "update") router.replace("/update-required");
+        else if (result.kind === "route") router.replace(result.href);
+        else setPhase("ready");
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (asApiError(err).status === 401) {
+          gateDone = true;
+          return;
+        }
+        setPhase("offline");
+      });
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   // Splash while checking, or retry screen if we cannot reach the server
   if (phase !== "ready") {
@@ -87,7 +107,7 @@ export default function Welcome() {
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top", "bottom", "left", "right"]}>
       <StatusBar barStyle="light-content" />
 
       <LanguageSwitch />
@@ -120,7 +140,7 @@ export default function Welcome() {
 
         <Text style={styles.note}>{t("welcome.note")}</Text>
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -129,7 +149,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
     paddingHorizontal: 28,
-    paddingVertical: 40,
+    paddingVertical: 18,
   },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   spinner: { marginTop: 24 },

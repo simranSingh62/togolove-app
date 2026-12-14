@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { fonts, light } from "../config/theme";
+import { useIsNarrow } from "./ui";
 
 type Props = {
   label: string;
@@ -18,8 +19,9 @@ function todayIso() {
 }
 
 export default function DateField(props: Props) {
+  const narrow = useIsNarrow();
   return (
-    <View style={props.half ? s.half : s.full}>
+    <View style={props.half && !narrow ? s.half : s.full}>
       <Text style={s.label}>{props.label}</Text>
       <input
         type="date"

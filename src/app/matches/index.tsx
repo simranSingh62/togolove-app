@@ -1,40 +1,59 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Link, useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { apiRequest, asApiError } from "../../api/client";
+import TikTokButton from "../../components/TikTokButton";
 import {
   ButtonRow,
   Card,
   PageTitle,
+  PrimaryButton,
   Screen,
   SecondaryButton,
 } from "../../components/ui";
 import { fonts, light } from "../../config/theme";
+import { useT } from "../../i18n";
+import type { TranslationKey } from "../../i18n";
 import type { Match } from "../../types/matches";
-import { formatDate, LOOKING_LABEL } from "../../types/matches";
+import { formatDate } from "../../types/matches";
 
-function badgeFor(m: Match) {
-  if (m.status === "both_accepted") return { text: "Confirmée", kind: "done" };
+function badgeFor(m: Match, t: (k: TranslationKey) => string) {
+  if (m.status === "both_accepted")
+    return { text: t("matches.badge.confirmed"), kind: "done" };
   if (m.my_consent === "accepted")
-    return { text: "Réponse envoyée", kind: "sent" };
-  return { text: "À répondre", kind: "todo" };
+    return { text: t("matches.badge.sent"), kind: "sent" };
+  return { text: t("matches.badge.todo"), kind: "todo" };
 }
 
 export default function Matches() {
   const router = useRouter();
+  const t = useT();
   const [matches, setMatches] = useState<Match[] | null>(null);
+  const [appStatus, setAppStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const res = await apiRequest<{ data: Match[] }>("GET", "/me/matches");
-      setMatches(res.data);
+      const [matchRes, statusRes] = await Promise.all([
+        apiRequest<{ data: Match[] }>("GET", "/me/matches"),
+        apiRequest<{ data: { status: string } }>(
+          "GET",
+          "/application/status",
+        ).catch(() => null),
+      ]);
+      const st = statusRes?.data?.status ?? null;
+      if (st === "draft") {
+        router.replace("/application");
+        return;
+      }
+      setAppStatus(st);
+      setMatches(matchRes.data);
       setError(null);
     } catch (err) {
       setError(asApiError(err).message);
     }
-  }, []);
+  }, [router]);
 
   // reload every time the screen comes back into focus
   useFocusEffect(
@@ -43,63 +62,170 @@ export default function Matches() {
     }, [load]),
   );
 
-  return (
-    <Screen>
-      <View style={styles.topRow}>
-        <Link href="/" replace style={styles.back}>
-          ← Accueil
-        </Link>
-        <Pressable
-          style={styles.settingsBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Réglages"
-          onPress={() => router.push("/settings")}
-        >
-          <Ionicons name="settings-outline" size={18} color={light.pageGold} />
-          <Text style={styles.back}>Réglages</Text>
-        </Pressable>
-      </View>
+  const isPending = appStatus === "pending";
+  const needsPayment =
+    appStatus === "approved" || appStatus === "payment_pending";
+  const isBlocked = appStatus === "rejected" || appStatus === "suspended";
 
-      <PageTitle subtitle="Les propositions de l’équipe TOGOLOVE">
-        Mes mises en relation
+  return (
+    <Screen tab="explore">
+      <PageTitle subtitle={t("matches.subtitle")}>
+        {isPending ? t("nav.explore") : t("matches.title")}
       </PageTitle>
+
+      {isPending && (
+        <View style={styles.banner}>
+          <View style={styles.pillRow}>
+            <View style={styles.statusPill}>
+              <Text style={styles.statusPillText}>
+                {t("status.chip.pending")}
+              </Text>
+            </View>
+          </View>
+          <Text style={styles.bannerTitle}>
+            {t("explore.pendingBannerTitle")}
+          </Text>
+          <Text style={styles.bannerText}>
+            {t("explore.pendingBannerText")}
+          </Text>
+          <ButtonRow>
+            <SecondaryButton title={t("profile.refresh")} onPress={load} />
+            <PrimaryButton
+              title={t("explore.viewProfile")}
+              onPress={() => router.push("/status")}
+            />
+          </ButtonRow>
+        </View>
+      )}
+
+      {needsPayment && (
+        <View style={styles.banner}>
+          <Text style={styles.bannerTitle}>
+            {t("explore.approvedBannerTitle")}
+          </Text>
+          <Text style={styles.bannerText}>
+            {t("explore.approvedBannerText")}
+          </Text>
+          <ButtonRow>
+            <PrimaryButton
+              title={t("explore.completePayment")}
+              onPress={() => router.push("/status")}
+            />
+          </ButtonRow>
+        </View>
+      )}
+
+      {isBlocked && (
+        <Card>
+          <Text style={styles.emptyTitle}>{t("status.default.title")}</Text>
+          <ButtonRow>
+            <PrimaryButton
+              title={t("explore.viewProfile")}
+              onPress={() => router.push("/status")}
+            />
+          </ButtonRow>
+        </Card>
+      )}
 
       {error && (
         <Card>
           <Text style={styles.muted}>{error}</Text>
           <ButtonRow>
-            <SecondaryButton title="Réessayer" onPress={load} />
+            <SecondaryButton title={t("common.retry")} onPress={load} />
           </ButtonRow>
         </Card>
       )}
 
-      {!error && matches === null && (
+      {!error && matches === null && !isPending && (
         <Card>
-          <Text style={styles.muted}>Chargement...</Text>
+          <Text style={styles.muted}>{t("common.loading")}</Text>
         </Card>
       )}
 
-      {!error && matches !== null && matches.length === 0 && (
+      {!error && matches !== null && matches.length === 0 && !isPending && !needsPayment && !isBlocked && (
         <Card>
-          <Text style={styles.emptyTitle}>
-            Aucune proposition pour le moment
-          </Text>
-          <Text style={styles.muted}>
-            L’équipe TOGOLOVE vous préviendra dès qu’une mise en relation vous
-            sera proposée.
-          </Text>
+          <View style={styles.pillRow}>
+            <View style={styles.statusPill}>
+              <Text style={styles.statusPillText}>{t("matches.activeBadge")}</Text>
+            </View>
+          </View>
+          <Text style={styles.emptyTitle}>{t("matches.emptyTitle")}</Text>
+          <Text style={styles.muted}>{t("matches.emptyText")}</Text>
+          <ButtonRow>
+            <SecondaryButton title={t("profile.refresh")} onPress={load} />
+            <PrimaryButton
+              title={t("explore.viewProfile")}
+              onPress={() => router.push("/status")}
+            />
+          </ButtonRow>
+          <View style={styles.tiktokWrap}>
+            <TikTokButton variant="light" />
+          </View>
+        </Card>
+      )}
+
+      {!error && matches !== null && !isBlocked && (
+        <Card>
+          <Text style={styles.exploreTitle}>{t("matches.shortcutsTitle")}</Text>
+          <Pressable
+            accessibilityRole="button"
+            style={styles.shortcutRow}
+            onPress={() => router.push("/status")}
+          >
+            <View style={styles.shortcutIcon}>
+              <Ionicons name="person-outline" size={18} color={light.goldDark} />
+            </View>
+            <View style={styles.shortcutText}>
+              <Text style={styles.shortcutLabel}>{t("matches.shortcutProfile")}</Text>
+              <Text style={styles.shortcutSub}>{t("matches.shortcutProfileSub")}</Text>
+            </View>
+            <Text style={styles.shortcutChevron}>›</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            style={[styles.shortcutRow, styles.shortcutLast]}
+            onPress={() => router.push("/report")}
+          >
+            <View style={styles.shortcutIcon}>
+              <Ionicons name="help-circle-outline" size={18} color={light.goldDark} />
+            </View>
+            <View style={styles.shortcutText}>
+              <Text style={styles.shortcutLabel}>{t("matches.shortcutSupport")}</Text>
+              <Text style={styles.shortcutSub}>{t("matches.shortcutSupportSub")}</Text>
+            </View>
+            <Text style={styles.shortcutChevron}>›</Text>
+          </Pressable>
+        </Card>
+      )}
+
+      {(isPending || needsPayment) && (
+        <Card>
+          <Text style={styles.exploreTitle}>{t("explore.howTitle")}</Text>
+          <View style={styles.stepBox}>
+            <Text style={styles.stepHeading}>{t("explore.step1Title")}</Text>
+            <Text style={styles.stepCopy}>{t("explore.step1Text")}</Text>
+          </View>
+          <View style={styles.stepBox}>
+            <Text style={styles.stepHeading}>{t("explore.step2Title")}</Text>
+            <Text style={styles.stepCopy}>{t("explore.step2Text")}</Text>
+          </View>
+          <View style={styles.stepBox}>
+            <Text style={styles.stepHeading}>{t("explore.step3Title")}</Text>
+            <Text style={styles.stepCopy}>{t("explore.step3Text")}</Text>
+          </View>
+          <View style={styles.tiktokWrap}>
+            <TikTokButton variant="light" />
+          </View>
         </Card>
       )}
 
       {matches?.map((m) => {
         const p = m.partner;
-        const badge = badgeFor(m);
+        const badge = badgeFor(m, t);
         if (!p) {
           return (
             <View key={m.id} style={styles.card}>
-              <Text style={styles.muted}>
-                Cette mise en relation n’est plus disponible.
-              </Text>
+              <Text style={styles.muted}>{t("matches.unavailable")}</Text>
             </View>
           );
         }
@@ -116,7 +242,7 @@ export default function Matches() {
           >
             <View style={styles.row}>
               <Text style={styles.name}>
-                {p.first_name}, {p.age} ans
+                {p.first_name}, {p.age} {t("common.years")}
               </Text>
               <View
                 style={[
@@ -142,20 +268,40 @@ export default function Matches() {
             </Text>
             <Text style={styles.line}>{p.profession}</Text>
             <Text style={styles.line}>
-              Recherche : {LOOKING_LABEL[p.looking_for]}
+              {t("matches.looking")} {t(`looking.${p.looking_for}`)}
             </Text>
 
             {m.status === "awaiting_consent" &&
               m.my_consent === "pending" &&
               m.expires_at && (
                 <Text style={styles.deadline}>
-                  À répondre avant le {formatDate(m.expires_at)}
+                  {t("matches.replyBefore")} {formatDate(m.expires_at)}
                 </Text>
               )}
             {m.status === "awaiting_consent" && m.my_consent === "accepted" && (
-              <Text style={styles.deadline}>
-                Vous avez accepté. Nous vous informerons de la suite.
-              </Text>
+              <Text style={styles.deadline}>{t("matches.youAccepted")}</Text>
+            )}
+            {m.status === "both_accepted" && (
+              <View style={styles.chatRow}>
+                <Pressable
+                  style={styles.chatBtn}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    router.push({
+                      pathname: "/matches/chat",
+                      params: { id: String(m.id) },
+                    } as never);
+                  }}
+                >
+                  <Ionicons name="chatbubble-ellipses-outline" size={15} color={light.onGold} />
+                  <Text style={styles.chatBtnText}>
+                    {t("matches.openChat")}
+                    {typeof m.messages_count === "number" && m.messages_count > 0
+                      ? ` (${m.messages_count})`
+                      : ""}
+                  </Text>
+                </Pressable>
+              </View>
             )}
           </Pressable>
         );
@@ -170,8 +316,100 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
-  settingsBtn: { flexDirection: "row", alignItems: "center", gap: 6 },
   back: { color: light.pageGold, fontSize: 15 },
+  banner: {
+    backgroundColor: light.card,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: light.gold,
+    padding: 18,
+    marginTop: 14,
+  },
+  pillRow: { flexDirection: "row", marginBottom: 8 },
+  statusPill: {
+    backgroundColor: light.goldSoft,
+    borderWidth: 1,
+    borderColor: light.gold,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  statusPillText: {
+    fontFamily: fonts.sansBold,
+    color: light.goldDark,
+    fontSize: 12,
+  },
+  bannerTitle: {
+    fontFamily: fonts.serif,
+    fontSize: 20,
+    color: light.text,
+  },
+  bannerText: {
+    fontFamily: fonts.sans,
+    color: light.textMuted,
+    fontSize: 13,
+    lineHeight: 20,
+    marginTop: 6,
+  },
+  exploreTitle: {
+    fontFamily: fonts.serif,
+    fontSize: 20,
+    color: light.text,
+    marginBottom: 8,
+  },
+  stepBox: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: light.border,
+  },
+  stepHeading: {
+    fontFamily: fonts.sansBold,
+    color: light.goldDark,
+    fontSize: 14,
+  },
+  stepCopy: {
+    fontFamily: fonts.sans,
+    color: light.text,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 4,
+  },
+  tiktokWrap: { marginTop: 16 },
+  shortcutRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: light.border,
+  },
+  shortcutLast: { paddingBottom: 4 },
+  shortcutIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: light.goldSoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  shortcutText: { flex: 1 },
+  shortcutLabel: {
+    fontFamily: fonts.sansSemiBold,
+    color: light.text,
+    fontSize: 14,
+  },
+  shortcutSub: {
+    fontFamily: fonts.sans,
+    color: light.textMuted,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  shortcutChevron: {
+    fontFamily: fonts.sansBold,
+    color: light.goldDark,
+    fontSize: 18,
+  },
   muted: {
     color: light.textMuted,
     fontSize: 14,
@@ -224,4 +462,19 @@ const styles = StyleSheet.create({
   badgeDone: { backgroundColor: light.goldSoft, borderColor: light.goldSoft },
   badgeText: { color: light.goldDark, fontSize: 11, fontWeight: "700" },
   badgeTextTodo: { color: light.onGold },
+  chatRow: { marginTop: 12, flexDirection: "row" },
+  chatBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: light.gold,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  chatBtnText: {
+    fontFamily: fonts.sansSemiBold,
+    color: light.onGold,
+    fontSize: 13,
+  },
 });

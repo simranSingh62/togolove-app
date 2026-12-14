@@ -8,9 +8,25 @@ export async function compressImage(
   width: number,
   height: number,
 ): Promise<{ uri: string; width: number; height: number }> {
+  let w = width;
+  let h = height;
+
+  if (!w || !h) {
+    const probed = await ImageManipulator.manipulate(uri).renderAsync();
+    w = probed.width;
+    h = probed.height;
+    if (Math.max(w, h) <= MAX_SIDE) {
+      const saved = await probed.saveAsync({
+        compress: 0.8,
+        format: SaveFormat.JPEG,
+      });
+      return { uri: saved.uri, width: saved.width, height: saved.height };
+    }
+  }
+
   const ctx = ImageManipulator.manipulate(uri);
-  if (Math.max(width, height) > MAX_SIDE) {
-    ctx.resize(width >= height ? { width: MAX_SIDE } : { height: MAX_SIDE });
+  if (Math.max(w, h) > MAX_SIDE) {
+    ctx.resize(w >= h ? { width: MAX_SIDE } : { height: MAX_SIDE });
   }
   const ref = await ctx.renderAsync();
   const out = await ref.saveAsync({ compress: 0.8, format: SaveFormat.JPEG });

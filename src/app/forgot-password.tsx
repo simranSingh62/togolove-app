@@ -1,6 +1,6 @@
 import { Link } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { apiRequest, asApiError } from "../api/client";
 import {
   ButtonRow,
@@ -12,16 +12,23 @@ import {
   Screen,
 } from "../components/ui";
 import { fonts, light } from "../config/theme";
+import { getLocale, useT } from "../i18n";
+
+type Step = "email" | "otp" | "password" | "done";
 
 export default function ForgotPassword() {
+  const t = useT();
+  const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
+  const [otp, setOtp] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  async function onSend() {
+  async function onSendOtp() {
     if (!email.trim() || !email.includes("@")) {
-      setError("Entrez une adresse e-mail valide.");
+      setError(t("login.invalidEmail"));
       return;
     }
     setError(null);
@@ -29,15 +36,74 @@ export default function ForgotPassword() {
     try {
       await apiRequest("POST", "/auth/forgot-password", {
         email: email.trim(),
+        locale: getLocale(),
       });
-      setSent(true);
+      setStep("otp");
     } catch (err) {
       const api = asApiError(err);
-      setError(
-        api.status === 429
-          ? "Trop de tentatives. Réessayez dans une minute."
-          : api.message,
-      );
+      setError(api.status === 429 ? t("login.tooMany") : api.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function onVerifyOtp() {
+    if (otp.trim().length < 4) {
+      setError(t("reset.codeRequired"));
+      return;
+    }
+    setError(null);
+    setLoading(true);
+    try {
+      await apiRequest("POST", "/auth/verify-reset-otp", {
+        email: email.trim(),
+        otp: otp.trim(),
+      });
+      setStep("password");
+    } catch (err) {
+      const api = asApiError(err);
+      if (api.status === 429) {
+        setError(t("login.tooMany"));
+      } else {
+        setError(api.errors?.otp?.[0] ?? t("forgot.otpInvalid"));
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function onResetPassword() {
+    if (password.length < 8) {
+      setError(t("reset.passwordMin"));
+      return;
+    }
+    if (password !== confirm) {
+      setError(t("register.mismatch"));
+      return;
+    }
+    setError(null);
+    setLoading(true);
+    try {
+      await apiRequest("POST", "/auth/reset-password", {
+        email: email.trim(),
+        otp: otp.trim(),
+        token: otp.trim(),
+        password,
+        password_confirmation: confirm,
+      });
+      setStep("done");
+    } catch (err) {
+      const api = asApiError(err);
+      if (api.status === 429) {
+        setError(t("login.tooMany"));
+      } else {
+        const first =
+          api.errors?.otp?.[0] ??
+          api.errors?.token?.[0] ??
+          api.errors?.password?.[0] ??
+          api.errors?.email?.[0];
+        setError(first ?? api.message);
+      }
     } finally {
       setLoading(false);
     }
@@ -46,33 +112,20 @@ export default function ForgotPassword() {
   return (
     <Screen>
       <Link href="/login" replace style={styles.back}>
-        ← Connexion
+        {t("forgot.back")}
       </Link>
 
-      <PageTitle subtitle="Nous vous enverrons un lien de réinitialisation">
-        Mot de passe oublié
-      </PageTitle>
+      <PageTitle subtitle={t("forgot.subtitle")}>{t("forgot.title")}</PageTitle>
 
       <Card>
-        {sent ? (
-          <View>
-            <Text style={styles.success}>
-              Si un compte existe pour cette adresse, un e-mail de
-              réinitialisation vient d’être envoyé. Vérifiez votre boîte de
-              réception.
-            </Text>
-            <Link href="/login" replace style={styles.backBtn}>
-              Retour à la connexion
-            </Link>
-          </View>
-        ) : (
+        {step === "email" && (
           <View>
             <Grid>
               <Field
-                label="E-mail"
+                label={t("login.email")}
                 value={email}
                 onChangeText={setEmail}
-                placeholder="vous@exemple.com"
+                placeholder={t("login.emailPlaceholder")}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 error={error ?? undefined}
@@ -80,11 +133,94 @@ export default function ForgotPassword() {
             </Grid>
             <ButtonRow>
               <PrimaryButton
-                title={loading ? "Envoi..." : "Envoyer le lien"}
+                title={loading ? t("forgot.sending") : t("forgot.send")}
                 disabled={loading}
-                onPress={onSend}
+                onPress={onSendOtp}
               />
             </ButtonRow>
+            <Link href="/reset-password" style={styles.backBtn}>
+              {t("forgot.haveCode")}
+            </Link>
+          </View>
+        )}
+
+        {step === "otp" && (
+          <View>
+            <View style={styles.notice}>
+              <Text style={styles.noticeText}>{t("forgot.sent")}</Text>
+              <Text style={styles.noticeEmail}>{email.trim()}</Text>
+            </View>
+            <Grid>
+              <Field
+                label={t("forgot.otpLabel")}
+                value={otp}
+                onChangeText={(v) => setOtp(v.replace(/\s+/g, ""))}
+                placeholder={t("forgot.otpPlaceholder")}
+                keyboardType="number-pad"
+                autoCapitalize="none"
+                maxLength={8}
+                error={error ?? undefined}
+              />
+            </Grid>
+            <ButtonRow>
+              <PrimaryButton
+                title={loading ? t("forgot.verifying") : t("forgot.verifyOtp")}
+                disabled={loading}
+                onPress={onVerifyOtp}
+              />
+            </ButtonRow>
+            <View style={styles.actionsRow}>
+              <Pressable onPress={onSendOtp} disabled={loading}>
+                <Text style={styles.linkSmall}>{t("forgot.resendOtp")}</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  setError(null);
+                  setStep("email");
+                }}
+              >
+                <Text style={styles.linkSmall}>{t("forgot.changeEmail")}</Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
+
+        {step === "password" && (
+          <View>
+            <Grid>
+              <Field
+                label={t("reset.newPassword")}
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                autoCapitalize="none"
+                placeholder={t("reset.passwordHint")}
+              />
+              <Field
+                label={t("register.confirm")}
+                value={confirm}
+                onChangeText={setConfirm}
+                secureTextEntry
+                autoCapitalize="none"
+                error={error ?? undefined}
+              />
+            </Grid>
+            <ButtonRow>
+              <PrimaryButton
+                title={loading ? t("reset.saving") : t("reset.submit")}
+                disabled={loading}
+                onPress={onResetPassword}
+              />
+            </ButtonRow>
+          </View>
+        )}
+
+        {step === "done" && (
+          <View>
+            <Text style={styles.success}>{t("reset.success")}</Text>
+            <Link href="/login" replace style={styles.backBtn}>
+              {t("login.submit")}
+            </Link>
           </View>
         )}
       </Card>
@@ -94,6 +230,37 @@ export default function ForgotPassword() {
 
 const styles = StyleSheet.create({
   back: { fontFamily: fonts.sans, color: light.pageGold, fontSize: 15 },
+  notice: {
+    backgroundColor: light.background,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: light.border,
+    padding: 12,
+  },
+  noticeText: {
+    fontFamily: fonts.sans,
+    color: light.text,
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: "center",
+  },
+  noticeEmail: {
+    fontFamily: fonts.sansSemiBold,
+    color: light.goldDark,
+    fontSize: 13,
+    textAlign: "center",
+    marginTop: 4,
+  },
+  actionsRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 18,
+  },
+  linkSmall: {
+    fontFamily: fonts.sansSemiBold,
+    color: light.goldDark,
+    fontSize: 13,
+  },
   success: {
     fontFamily: fonts.sans,
     color: light.text,

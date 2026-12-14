@@ -3,6 +3,7 @@ import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -20,10 +21,17 @@ import {
 } from "../../components/ui";
 import { ENV } from "../../config/env";
 import { fonts, light } from "../../config/theme";
+import { getLocale, useT } from "../../i18n";
 import { setMockPaymentOutcome } from "../../mocks";
 
-// Contract §8: deep link used as return_url for the mobile app
-const RETURN_URL = "togolove://payment/return";
+const APP_RETURN_LINK = "togolove://payment/return";
+
+function getReturnUrl() {
+  if (Platform.OS === "web" && typeof window !== "undefined") {
+    return `${window.location.origin}/payment/return`;
+  }
+  return `${ENV.SITE_URL}/paiement/retour?mobile=1&lang=${getLocale()}`;
+}
 
 type PaymentStatus = "pending" | "paid" | "failed" | "cancelled" | "refunded";
 type InitiateResponse = {
@@ -41,9 +49,18 @@ type PaymentResponse = {
     amount: number;
     currency: string;
     status: PaymentStatus;
+    payment_method?: string | null;
     paid_at?: string;
   };
 };
+type PaymentMethodOption = {
+  id: string;
+  type: "gateway" | "manual" | "sandbox";
+  name: string;
+  subtitle: string;
+  configured: boolean;
+};
+type MethodsResponse = { data: PaymentMethodOption[] };
 type ConfigResponse = { data: { fee_amount: number } };
 type MeResponse = { data: { status: string } };
 
@@ -55,34 +72,71 @@ function money(n: number) {
 
 export default function Payment() {
   const router = useRouter();
+  const t = useT();
   const [phase, setPhase] = useState<Phase>("idle");
   const [paymentId, setPaymentId] = useState<number | null>(null);
   const [fee, setFee] = useState<number | null>(null);
+  const [methods, setMethods] = useState<PaymentMethodOption[]>([]);
+  const [selectedMethod, setSelectedMethod] = useState<string>("");
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
     apiRequest<ConfigResponse>("GET", "/config")
       .then((res) => setFee(res.data.fee_amount))
       .catch(() => {});
+    apiRequest<MethodsResponse>("GET", "/payments/methods")
+      .then((res) => {
+        const list = res.data ?? [];
+        setMethods(list);
+        const preferred = list.find((m) => m.configured) ?? list[0];
+        if (preferred) setSelectedMethod(preferred.id);
+      })
+      .catch(() => {});
+    apiRequest<MeResponse>("GET", "/application/status")
+      .then((res) => {
+        if (res.data.status === "active") setPhase("paid");
+      })
+      .catch(() => {});
+  }, []);
+
+  const checkApplicationActive = useCallback(async () => {
+    try {
+      const st = await apiRequest<MeResponse>("GET", "/application/status");
+      if (st.data.status === "active") {
+        setPhase("paid");
+        return true;
+      }
+    } catch {
+      // ignore network flake
+    }
+    return false;
   }, []);
 
   // The app NEVER decides that a payment succeeded: it only reads the status
-  // returned by the API (set by the provider webhook on the server).
-  const checkPayment = useCallback(async (id: number) => {
-    try {
-      const res = await apiRequest<PaymentResponse>("GET", `/payments/${id}`);
-      const s = res.data.status;
-      if (s === "paid") setPhase("paid");
-      else if (s === "failed") setPhase("failed");
-      else if (s === "cancelled") setPhase("cancelled");
-    } catch {
-      // network problem: keep waiting, the next poll will retry
-    }
-  }, []);
+  // returned by the API (set by the provider webhook / sandbox checkout on the server).
+  const checkPayment = useCallback(
+    async (id: number | null) => {
+      if (id === null) {
+        await checkApplicationActive();
+        return;
+      }
+      try {
+        const res = await apiRequest<PaymentResponse>("GET", `/payments/${id}`);
+        const s = res.data.status;
+        if (s === "paid") setPhase("paid");
+        else if (s === "failed") setPhase("failed");
+        else if (s === "cancelled") setPhase("cancelled");
+        else await checkApplicationActive();
+      } catch {
+        await checkApplicationActive();
+      }
+    },
+    [checkApplicationActive],
+  );
 
   // Poll every 3 seconds (max ~2 minutes) while waiting
   useEffect(() => {
-    if (phase !== "waiting" || paymentId === null) return;
+    if (phase !== "waiting") return;
     let tries = 0;
     const timer = setInterval(() => {
       tries += 1;
@@ -95,33 +149,60 @@ export default function Payment() {
   async function onPay() {
     setMessage(null);
     setPhase("starting");
+    const returnUrl = getReturnUrl();
     try {
       const res = await apiRequest<InitiateResponse>(
         "POST",
         "/payments/initiate",
-        { return_url: RETURN_URL, platform: "mobile" },
+        {
+          return_url: returnUrl,
+          platform: Platform.OS === "web" ? "web" : "mobile",
+          ...(selectedMethod ? { method: selectedMethod } : {}),
+        },
       );
       setPaymentId(res.data.payment_id);
       setPhase("waiting");
 
       if (!ENV.USE_MOCKS) {
+        if (Platform.OS === "web" && typeof window !== "undefined") {
+          window.location.href = res.data.checkout_url;
+          return;
+        }
         try {
           await WebBrowser.openAuthSessionAsync(
             res.data.checkout_url,
-            RETURN_URL,
+            APP_RETURN_LINK,
           );
         } catch {
-          // browser could not open: the user can retry with "Vérifier"
+          // browser could not open or closed manually: check status below
         }
         await checkPayment(res.data.payment_id);
       }
     } catch (err) {
       const api = asApiError(err);
+      if (api.status === 403) {
+        try {
+          const st = await apiRequest<MeResponse>("GET", "/application/status");
+          if (st.data.status === "active") {
+            setPhase("paid");
+            return;
+          }
+          if (st.data.status === "payment_pending") {
+            setPhase("waiting");
+            return;
+          }
+        } catch {
+          // fallback to unavailable message
+        }
+      }
       setPhase("idle");
+      const firstValidation = api.errors
+        ? Object.values(api.errors).flat().find(Boolean)
+        : undefined;
       setMessage(
         api.status === 403
-          ? "Le paiement n’est pas encore disponible pour votre compte."
-          : api.message,
+          ? t("payment.unavailable")
+          : firstValidation || api.message,
       );
     }
   }
@@ -151,20 +232,46 @@ export default function Payment() {
   return (
     <Screen>
       <Link href="/status" replace style={styles.back}>
-        ← Retour
+        {t("common.back")}
       </Link>
 
-      <PageTitle>Paiement</PageTitle>
+      <PageTitle>{t("payment.title")}</PageTitle>
 
       <Card>
         {(phase === "idle" || phase === "starting") && (
           <View>
-            <Text style={styles.label}>Frais d’inscription</Text>
+            <Text style={styles.label}>{t("payment.fee")}</Text>
             <Text style={styles.amount}>{amountText || "…"}</Text>
-            <Text style={styles.text}>
-              Paiement unique. Vous serez redirigé(e) vers la page de paiement
-              de notre prestataire, puis vous reviendrez dans l’application.
-            </Text>
+            <Text style={styles.text}>{t("payment.intro")}</Text>
+
+            {methods.length > 0 && !(methods.length === 1 && methods[0].id === "sandbox") && (
+              <View style={styles.methodsBox}>
+                <Text style={styles.methodsLabel}>
+                  {getLocale() === "fr" ? "Moyen de paiement" : "Payment method"}
+                </Text>
+                {methods.map((m) => {
+                  const active = selectedMethod === m.id;
+                  return (
+                    <Pressable
+                      key={m.id}
+                      onPress={() => {
+                        setSelectedMethod(m.id);
+                        setMessage(null);
+                      }}
+                      style={[styles.methodItem, active && styles.methodItemActive]}
+                    >
+                      <View style={styles.methodInfo}>
+                        <Text style={styles.methodName}>{m.name}</Text>
+                        <Text style={styles.methodSub} numberOfLines={2}>
+                          {m.subtitle}
+                        </Text>
+                      </View>
+                      <View style={[styles.radio, active && styles.radioActive]} />
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
 
             {message && <Text style={styles.error}>{message}</Text>}
 
@@ -172,10 +279,10 @@ export default function Payment() {
               <PrimaryButton
                 title={
                   phase === "starting"
-                    ? "Préparation..."
+                    ? t("payment.preparing")
                     : amountText
-                      ? `Payer ${amountText}`
-                      : "Payer"
+                      ? `${t("payment.pay")} ${amountText}`
+                      : t("payment.pay")
                 }
                 disabled={phase === "starting"}
                 onPress={onPay}
@@ -187,42 +294,37 @@ export default function Payment() {
         {phase === "waiting" && (
           <View>
             <ActivityIndicator color={light.gold} size="large" />
-            <Text style={styles.title}>Paiement en cours</Text>
-            <Text style={styles.text}>
-              Nous attendons la confirmation de votre paiement. Cela peut
-              prendre quelques instants.
-            </Text>
+            <Text style={styles.title}>{t("payment.waitingTitle")}</Text>
+            <Text style={styles.text}>{t("payment.waitingText")}</Text>
 
             <ButtonRow>
               <SecondaryButton
-                title="Vérifier le paiement"
-                onPress={() => paymentId !== null && checkPayment(paymentId)}
+                title={t("payment.check")}
+                onPress={() => checkPayment(paymentId)}
               />
             </ButtonRow>
 
             {ENV.USE_MOCKS && (
               <View style={styles.demo}>
-                <Text style={styles.demoLabel}>
-                  Simulation (démo) : résultat du prestataire
-                </Text>
+                <Text style={styles.demoLabel}>{t("payment.simulation")}</Text>
                 <View style={styles.demoChips}>
                   <Pressable
                     style={styles.demoChip}
                     onPress={() => simulate("paid")}
                   >
-                    <Text style={styles.demoChipText}>Payé</Text>
+                    <Text style={styles.demoChipText}>{t("payment.paidChip")}</Text>
                   </Pressable>
                   <Pressable
                     style={styles.demoChip}
                     onPress={() => simulate("failed")}
                   >
-                    <Text style={styles.demoChipText}>Échoué</Text>
+                    <Text style={styles.demoChipText}>{t("payment.failedChip")}</Text>
                   </Pressable>
                   <Pressable
                     style={styles.demoChip}
                     onPress={() => simulate("cancelled")}
                   >
-                    <Text style={styles.demoChipText}>Annulé</Text>
+                    <Text style={styles.demoChipText}>{t("payment.cancelledChip")}</Text>
                   </Pressable>
                 </View>
               </View>
@@ -235,13 +337,10 @@ export default function Payment() {
             <View style={styles.okCircle}>
               <Text style={styles.okTick}>✓</Text>
             </View>
-            <Text style={styles.title}>Paiement confirmé</Text>
-            <Text style={styles.text}>
-              Merci ! Votre adhésion est active. Vous serez notifié(e)
-              lorsqu’une mise en relation vous sera proposée.
-            </Text>
+            <Text style={styles.title}>{t("payment.paidTitle")}</Text>
+            <Text style={styles.text}>{t("payment.paidText")}</Text>
             <ButtonRow>
-              <PrimaryButton title="Continuer" onPress={onContinue} />
+              <PrimaryButton title={t("common.continue")} onPress={onContinue} />
             </ButtonRow>
           </View>
         )}
@@ -253,15 +352,12 @@ export default function Payment() {
             </View>
             <Text style={styles.title}>
               {phase === "failed"
-                ? "Le paiement a échoué"
-                : "Le paiement a été annulé"}
+                ? t("payment.failedTitle")
+                : t("payment.cancelledTitle")}
             </Text>
-            <Text style={styles.text}>
-              Aucun montant n’a été validé. Vous pouvez réessayer quand vous le
-              souhaitez.
-            </Text>
+            <Text style={styles.text}>{t("payment.failedText")}</Text>
             <ButtonRow>
-              <PrimaryButton title="Réessayer" onPress={retry} />
+              <PrimaryButton title={t("common.retry")} onPress={retry} />
             </ButtonRow>
           </View>
         )}
@@ -351,5 +447,59 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansSemiBold,
     color: light.goldDark,
     fontSize: 12,
+  },
+  methodsBox: {
+    marginTop: 18,
+    gap: 8,
+  },
+  methodsLabel: {
+    fontFamily: fonts.sansSemiBold,
+    color: light.goldDark,
+    fontSize: 12,
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+    marginBottom: 4,
+  },
+  methodItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    borderWidth: 1,
+    borderColor: light.border,
+    borderRadius: 14,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    backgroundColor: light.background,
+  },
+  methodItemActive: {
+    borderColor: light.gold,
+    backgroundColor: light.goldSoft,
+  },
+  methodInfo: {
+    flex: 1,
+  },
+  methodName: {
+    fontFamily: fonts.sansSemiBold,
+    color: light.text,
+    fontSize: 14,
+  },
+  methodSub: {
+    fontFamily: fonts.sans,
+    color: light.textMuted,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  radio: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 2,
+    borderColor: light.border,
+    backgroundColor: light.white,
+  },
+  radioActive: {
+    borderColor: light.gold,
+    backgroundColor: light.gold,
   },
 });

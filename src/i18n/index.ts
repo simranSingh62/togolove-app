@@ -1,5 +1,5 @@
 import * as SecureStore from "expo-secure-store";
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 import { en } from "./en";
 import type { TranslationKey } from "./fr";
@@ -79,6 +79,9 @@ export function useLocale(): Locale {
 }
 
 export function useT() {
-  useLocale();
-  return t;
+  const locale = useLocale();
+  return useCallback(
+    (key: TranslationKey): string => dictionaries[locale][key] ?? fr[key] ?? key,
+    [locale],
+  );
 }

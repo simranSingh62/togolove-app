@@ -35,6 +35,7 @@ export default function LanguageSwitch() {
             accessibilityRole="button"
             accessibilityLabel={l === "fr" ? "Français" : "English"}
             accessibilityState={{ selected: on }}
+            hitSlop={8}
             onPress={() => choose(l)}
             style={[styles.btn, on && styles.btnOn]}
           >
@@ -49,7 +50,13 @@ export default function LanguageSwitch() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", justifyContent: "flex-end", gap: 8 },
+  row: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 8,
+    zIndex: 10,
+    paddingTop: 4,
+  },
   btn: {
     borderWidth: 1,
     borderColor: light.pageGold,
