@@ -101,6 +101,11 @@ export default function Application() {
   const [education, setEducation] = useState("");
   const [tiktok, setTiktok] = useState("");
   const [tiktokVerifyEnabled, setTiktokVerifyEnabled] = useState(false);
+  const [tiktokVerifiedHandle, setTiktokVerifiedHandle] = useState("");
+  const normalizedTiktok = tiktok.trim().replace(/^@/, "").toLowerCase();
+  const tiktokVerified =
+    !tiktokVerifyEnabled ||
+    (normalizedTiktok !== "" && tiktokVerifiedHandle === normalizedTiktok);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const [photos, setPhotos] = useState<string[]>([]);
@@ -479,6 +484,7 @@ export default function Application() {
                 error={errors.tiktok_username}
                 hint={t("app.f.tiktokHint")}
                 verificationEnabled={tiktokVerifyEnabled}
+                onVerifiedHandle={setTiktokVerifiedHandle}
                 onError={(msg) => {
                   if (msg) setErrors((prev) => ({ ...prev, tiktok_username: msg }));
                   else clearError("tiktok_username");
@@ -498,7 +504,7 @@ export default function Application() {
             <View style={styles.continueWrap}>
               <PrimaryButton
                 title={savingProfile ? "..." : t("common.continue")}
-                disabled={savingProfile}
+                disabled={savingProfile || (tiktokVerifyEnabled && !tiktokVerified)}
                 onPress={onContinue}
               />
             </View>
@@ -556,7 +562,7 @@ export default function Application() {
                 title={
                   submitting ? t("app.review.sending") : t("app.review.send")
                 }
-                disabled={submitting}
+                disabled={submitting || (tiktokVerifyEnabled && !tiktokVerified)}
                 onPress={onSubmit}
               />
             </ButtonRow>

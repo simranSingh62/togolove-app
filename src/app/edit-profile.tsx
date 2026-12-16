@@ -106,6 +106,11 @@ export default function EditProfile() {
   const [education, setEducation] = useState("");
   const [tiktok, setTiktok] = useState("");
   const [tiktokVerifyEnabled, setTiktokVerifyEnabled] = useState(false);
+  const [tiktokVerifiedHandle, setTiktokVerifiedHandle] = useState("");
+  const normalizedTiktok = tiktok.trim().replace(/^@/, "").toLowerCase();
+  const tiktokVerified =
+    !tiktokVerifyEnabled ||
+    (normalizedTiktok !== "" && tiktokVerifiedHandle === normalizedTiktok);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -495,6 +500,7 @@ export default function EditProfile() {
                 }}
                 error={errors.tiktok_username}
                 verificationEnabled={tiktokVerifyEnabled}
+                onVerifiedHandle={setTiktokVerifiedHandle}
                 onError={(msg) =>
                   setErrors((prev) => {
                     if (msg) return { ...prev, tiktok_username: msg };
@@ -509,7 +515,7 @@ export default function EditProfile() {
             <ButtonRow>
               <PrimaryButton
                 title={saving ? t("editProfile.saving") : t("editProfile.save")}
-                disabled={saving}
+                disabled={saving || (tiktokVerifyEnabled && !tiktokVerified)}
                 onPress={onSave}
               />
             </ButtonRow>

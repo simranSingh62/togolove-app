@@ -1,12 +1,5 @@
-import { useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Image, StyleSheet, Text, View } from "react-native";
 import { apiRequest, asApiError } from "../api/client";
 import { Field } from "./ui";
 import { fonts, light } from "../config/theme";
@@ -42,9 +35,10 @@ type Props = {
   verificationEnabled?: boolean;
   onChangeText: (value: string) => void;
   onError: (msg?: string) => void;
+  onVerifiedHandle?: (verifiedHandle: string) => void;
 };
 
-/** Shared TikTok username input with live KeyAPI verification button and verified badge preview. */
+/** Shared TikTok username input that auto-verifies handles via KeyAPI without a manual button. */
 export default function TikTokField({
   label,
   hint,
@@ -53,101 +47,129 @@ export default function TikTokField({
   verificationEnabled = true,
   onChangeText,
   onError,
+  onVerifiedHandle,
 }: Props) {
   const t = useT();
   const locale = useLocale();
-  const [checking, setChecking] = useState(false);
+  const [checkingHandle, setCheckingHandle] = useState<string>("");
   const [verifiedState, setVerifiedState] = useState<{
     handle: string;
     profile: TikTokVerifyResponse["data"]["profile"];
     infoMsg: string | null;
   }>({ handle: "", profile: null, infoMsg: null });
 
-  const normalizedValue = value.trim().replace(/^@/, "").toLowerCase();
-  const isCurrent = verifiedState.handle === normalizedValue && normalizedValue !== "";
+  const cacheRef = useRef<Map<string, TikTokVerifyResponse["data"]>>(new Map());
+  const seqRef = useRef(0);
+  const onErrorRef = useRef(onError);
+  const onVerifiedRef = useRef(onVerifiedHandle);
+
+  useEffect(() => {
+    onErrorRef.current = onError;
+    onVerifiedRef.current = onVerifiedHandle;
+  }, [onError, onVerifiedHandle]);
+
+  const normalized = value.trim().replace(/^@/, "").toLowerCase();
+  const formatValid = normalized !== "" && /^[a-z0-9_.]{2,50}$/.test(normalized);
+  const checking = Boolean(verificationEnabled && formatValid && checkingHandle === normalized);
+  const isCurrent = verifiedState.handle === normalized && normalized !== "";
   const verifiedProfile = isCurrent ? verifiedState.profile : null;
   const infoMsg = isCurrent ? verifiedState.infoMsg : null;
 
-  async function onVerify() {
-    const clean = value.trim().replace(/^@/, "");
-    if (!/^[A-Za-z0-9_.]{2,50}$/.test(clean)) {
-      onError(t("app.err.tiktok"));
+  useEffect(() => {
+    const seq = ++seqRef.current;
+
+    if (!verificationEnabled || !formatValid) {
       return;
     }
 
-    setChecking(true);
-    setVerifiedState({ handle: normalizedValue, profile: null, infoMsg: null });
-    onError(undefined);
-    try {
-      const res = await apiRequest<TikTokVerifyResponse>(
-        "POST",
-        "/tiktok/verify",
-        { tiktok_username: clean },
-      );
-      const d = res.data;
-      if (d.blocks_submit) {
-        onError(d.message || t("app.err.tiktok"));
+    const cached = cacheRef.current.get(normalized);
+    const delay = cached ? 0 : 700;
+
+    const timer = setTimeout(async () => {
+      if (seqRef.current !== seq) return;
+
+      if (cached) {
+        setVerifiedState({
+          handle: normalized,
+          profile: cached.verified ? cached.profile : null,
+          infoMsg: cached.status === "unavailable" ? cached.message || null : null,
+        });
+        if (cached.verified) {
+          onErrorRef.current(undefined);
+          onVerifiedRef.current?.(normalized);
+        } else {
+          onErrorRef.current(cached.blocks_submit ? cached.message || t("app.err.tiktok") : undefined);
+          onVerifiedRef.current?.("");
+        }
         return;
       }
-      if (d.verified && d.profile) {
+
+      setCheckingHandle(normalized);
+      try {
+        const res = await apiRequest<TikTokVerifyResponse>(
+          "POST",
+          "/tiktok/verify",
+          { tiktok_username: normalized },
+        );
+        if (seqRef.current !== seq) return;
+
+        const d = res.data;
+        if (d.status === "verified" || d.status === "not_found") {
+          cacheRef.current.set(normalized, d);
+        }
+
         setVerifiedState({
-          handle: normalizedValue,
-          profile: d.profile,
-          infoMsg: null,
+          handle: normalized,
+          profile: d.verified ? d.profile : null,
+          infoMsg: d.status === "unavailable" ? d.message || null : null,
         });
-        return;
+
+        if (d.verified) {
+          onErrorRef.current(undefined);
+          onVerifiedRef.current?.(normalized);
+        } else {
+          onErrorRef.current(d.blocks_submit ? d.message || t("app.err.tiktok") : undefined);
+          onVerifiedRef.current?.("");
+        }
+      } catch (err) {
+        if (seqRef.current !== seq) return;
+        const api = asApiError(err);
+        onErrorRef.current(api.message || t("app.err.tiktok"));
+        onVerifiedRef.current?.("");
+      } finally {
+        if (seqRef.current === seq) {
+          setCheckingHandle("");
+        }
       }
-      if (d.status === "unavailable" && d.message) {
-        setVerifiedState({
-          handle: normalizedValue,
-          profile: null,
-          infoMsg: d.message,
-        });
-      }
-    } catch (err) {
-      const api = asApiError(err);
-      onError(api.message || t("app.err.tiktok"));
-    } finally {
-      setChecking(false);
-    }
-  }
+    }, delay);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [normalized, formatValid, verificationEnabled, t]);
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.inputRow}>
-        <View style={styles.inputCol}>
-          <Field
-            label={label}
-            value={value}
-            onChangeText={onChangeText}
-            autoCapitalize="none"
-            placeholder="@kofi_m"
-            error={error}
-            hint={!verifiedProfile && !infoMsg ? hint : undefined}
-          />
+      <Field
+        label={label}
+        value={value}
+        onChangeText={onChangeText}
+        autoCapitalize="none"
+        placeholder="@kofi_m"
+        error={checking ? undefined : error}
+        hint={!checking && !verifiedProfile && !infoMsg ? hint : undefined}
+      />
+
+      {checking ? (
+        <View style={styles.checkingRow}>
+          <ActivityIndicator size="small" color={light.gold} />
+          <Text style={styles.checkingText}>{t("app.tiktok.checking")}</Text>
         </View>
-        {verificationEnabled && (
-          <Pressable
-            onPress={onVerify}
-            disabled={checking || !value.trim()}
-            accessibilityRole="button"
-            style={[
-              styles.verifyBtn,
-              (checking || !value.trim()) && styles.verifyBtnDisabled,
-            ]}
-          >
-            {checking ? (
-              <ActivityIndicator size="small" color={light.text} />
-            ) : (
-              <Text style={styles.verifyText}>{t("app.tiktok.verify")}</Text>
-            )}
-          </Pressable>
-        )}
-      </View>
+      ) : null}
 
-      {!error && infoMsg ? <Text style={styles.infoText}>{infoMsg}</Text> : null}
+      {!checking && !error && infoMsg ? <Text style={styles.infoText}>{infoMsg}</Text> : null}
 
-      {!error && verifiedProfile ? (
+      {!checking && !error && verifiedProfile ? (
         <View style={styles.badge}>
           {verifiedProfile.avatar_url ? (
             <Image
@@ -180,28 +202,16 @@ export default function TikTokField({
 
 const styles = StyleSheet.create({
   wrap: { marginBottom: 4 },
-  inputRow: {
+  checkingRow: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
-  },
-  inputCol: { flex: 1 },
-  verifyBtn: {
-    marginTop: 24,
-    height: 46,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: light.gold,
-    backgroundColor: "#FAF6EF",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 8,
+    marginTop: 4,
   },
-  verifyBtnDisabled: { opacity: 0.45 },
-  verifyText: {
-    fontFamily: fonts.sansSemiBold,
-    fontSize: 13,
-    color: light.text,
+  checkingText: {
+    fontFamily: fonts.sans,
+    fontSize: 12,
+    color: light.textMuted,
   },
   infoText: {
     fontFamily: fonts.sans,

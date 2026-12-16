@@ -144,6 +144,7 @@ export const en: Record<TranslationKey, string> = {
   "app.err.maxAge": "Between the minimum age and 99.",
   "app.err.tiktok": "2 to 50 characters: letters, digits, _ or .",
   "app.tiktok.verify": "Verify",
+  "app.tiktok.checking": "Checking TikTok account...",
   "app.tiktok.verified": "Verified",
   "app.tiktok.followers": "followers",
   "app.err.fix": "Please correct the fields in red above.",

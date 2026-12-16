@@ -145,6 +145,7 @@ export const fr = {
   "app.err.maxAge": "Entre l’âge minimum et 99.",
   "app.err.tiktok": "2 à 50 caractères : lettres, chiffres, _ ou .",
   "app.tiktok.verify": "Vérifier",
+  "app.tiktok.checking": "Vérification du compte TikTok...",
   "app.tiktok.verified": "Vérifié",
   "app.tiktok.followers": "abonnés",
   "app.err.fix": "Veuillez corriger les champs en rouge ci-dessus.",
