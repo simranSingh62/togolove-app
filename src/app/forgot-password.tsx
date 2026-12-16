@@ -11,6 +11,12 @@ import {
   PrimaryButton,
   Screen,
 } from "../components/ui";
+import {
+  isStrictEmail,
+  isStrongPassword,
+  isValidOtp,
+  sanitizeOtp,
+} from "../config/profileOptions";
 import { fonts, light } from "../config/theme";
 import { getLocale, useT } from "../i18n";
 
@@ -27,7 +33,7 @@ export default function ForgotPassword() {
   const [loading, setLoading] = useState(false);
 
   async function onSendOtp() {
-    if (!email.trim() || !email.includes("@")) {
+    if (!isStrictEmail(email)) {
       setError(t("login.invalidEmail"));
       return;
     }
@@ -48,7 +54,7 @@ export default function ForgotPassword() {
   }
 
   async function onVerifyOtp() {
-    if (otp.trim().length < 4) {
+    if (!isValidOtp(otp)) {
       setError(t("reset.codeRequired"));
       return;
     }
@@ -73,7 +79,7 @@ export default function ForgotPassword() {
   }
 
   async function onResetPassword() {
-    if (password.length < 8) {
+    if (!isStrongPassword(password)) {
       setError(t("reset.passwordMin"));
       return;
     }
@@ -154,11 +160,11 @@ export default function ForgotPassword() {
               <Field
                 label={t("forgot.otpLabel")}
                 value={otp}
-                onChangeText={(v) => setOtp(v.replace(/\s+/g, ""))}
+                onChangeText={(v) => setOtp(sanitizeOtp(v))}
                 placeholder={t("forgot.otpPlaceholder")}
                 keyboardType="number-pad"
                 autoCapitalize="none"
-                maxLength={8}
+                maxLength={6}
                 error={error ?? undefined}
               />
             </Grid>

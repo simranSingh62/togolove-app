@@ -18,6 +18,7 @@ import {
   postSupportChatMessage,
   type SupportChatMessage,
 } from "../api/supportChat";
+import { isStrictEmail } from "../config/profileOptions";
 import { fonts, light } from "../config/theme";
 import { useT } from "../i18n";
 
@@ -72,7 +73,7 @@ export default function SupportChatScreen() {
     const trimmed = body.trim();
     if (!trimmed || sending) return;
 
-    if (isGuest && !hasGuestToken && (!guestName.trim() || !guestEmail.trim())) {
+    if (isGuest && !hasGuestToken && (guestName.trim().length < 2 || !isStrictEmail(guestEmail))) {
       setError(t("supportChat.guestMissing"));
       return;
     }

@@ -11,6 +11,12 @@ import {
   PrimaryButton,
   Screen,
 } from "../components/ui";
+import {
+  isStrictEmail,
+  isStrongPassword,
+  isValidOtp,
+  sanitizeOtp,
+} from "../config/profileOptions";
 import { fonts, light } from "../config/theme";
 import { useT } from "../i18n";
 
@@ -27,11 +33,11 @@ export default function ResetPassword() {
   const [loading, setLoading] = useState(false);
 
   async function onVerifyOtp() {
-    if (!email.trim() || !email.includes("@")) {
+    if (!isStrictEmail(email)) {
       setError(t("login.invalidEmail"));
       return;
     }
-    if (otp.trim().length < 4) {
+    if (!isValidOtp(otp)) {
       setError(t("reset.codeRequired"));
       return;
     }
@@ -56,7 +62,7 @@ export default function ResetPassword() {
   }
 
   async function onSubmit() {
-    if (password.length < 8) {
+    if (!isStrongPassword(password)) {
       setError(t("reset.passwordMin"));
       return;
     }
@@ -122,11 +128,11 @@ export default function ResetPassword() {
               <Field
                 label={t("reset.codeLabel")}
                 value={otp}
-                onChangeText={(v) => setOtp(v.replace(/\s+/g, ""))}
+                onChangeText={(v) => setOtp(sanitizeOtp(v))}
                 placeholder={t("reset.codePlaceholder")}
                 keyboardType="number-pad"
                 autoCapitalize="none"
-                maxLength={8}
+                maxLength={6}
                 error={error ?? undefined}
               />
             </Grid>

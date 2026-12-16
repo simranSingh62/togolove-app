@@ -11,6 +11,14 @@ import {
   SecondaryButton,
 } from "../components/ui";
 import { ENV } from "../config/env";
+import {
+  EDUCATION_KEYS,
+  LANGUAGE_KEYS,
+  languagesLabel,
+  optionLabelWithFallback,
+  opts,
+  RELIGION_KEYS,
+} from "../config/profileOptions";
 import { fonts, light } from "../config/theme";
 import type { TranslationKey } from "../i18n";
 import { useT } from "../i18n";
@@ -38,6 +46,11 @@ type ProfileData = {
   looking_for?: string;
   preferred_age_min?: number;
   preferred_age_max?: number;
+  has_children?: boolean | null;
+  education_level?: string | null;
+  religion?: string | null;
+  languages?: string[];
+  bio?: string | null;
   tiktok_username?: string;
 };
 type ApplicationDetailResponse = {
@@ -453,6 +466,36 @@ export default function Status() {
                 {profile.preferred_age_min} – {profile.preferred_age_max}{" "}
                 {t("common.years")}
               </Text>
+            </View>
+          ) : null}
+          {profile.education_level ? (
+            <View style={styles.infoRow}>
+              <Text style={styles.infoKey}>{t("app.f.education")}</Text>
+              <Text style={styles.infoVal}>
+                {optionLabelWithFallback(opts(EDUCATION_KEYS, t), profile.education_level)}
+              </Text>
+            </View>
+          ) : null}
+          {profile.religion ? (
+            <View style={styles.infoRow}>
+              <Text style={styles.infoKey}>{t("app.f.religion")}</Text>
+              <Text style={styles.infoVal}>
+                {optionLabelWithFallback(opts(RELIGION_KEYS, t), profile.religion)}
+              </Text>
+            </View>
+          ) : null}
+          {profile.languages && profile.languages.length > 0 ? (
+            <View style={styles.infoRow}>
+              <Text style={styles.infoKey}>{t("app.f.languages")}</Text>
+              <Text style={styles.infoVal}>
+                {languagesLabel(opts(LANGUAGE_KEYS, t), profile.languages)}
+              </Text>
+            </View>
+          ) : null}
+          {profile.bio ? (
+            <View style={styles.infoRow}>
+              <Text style={styles.infoKey}>{t("app.f.bio")}</Text>
+              <Text style={styles.infoVal}>{profile.bio}</Text>
             </View>
           ) : null}
           {profile.tiktok_username ? (

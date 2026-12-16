@@ -32,10 +32,13 @@ import {
   ageFrom,
   CHILDREN_KEYS,
   DIAL_CODES,
+  EDUCATION_KEYS,
   GENDER_KEYS,
+  LANGUAGE_KEYS,
   LOOKING_KEYS,
   MARITAL_KEYS,
   opts,
+  RELIGION_KEYS,
   type ProfilePayloadData,
 } from "../config/profileOptions";
 import { MIN_AGE } from "../config/rules";
@@ -71,6 +74,9 @@ export default function EditProfile() {
   const MARITAL = opts(MARITAL_KEYS, t);
   const LOOKING = opts(LOOKING_KEYS, t);
   const CHILDREN = opts(CHILDREN_KEYS, t);
+  const BASE_EDUCATION = opts(EDUCATION_KEYS, t);
+  const RELIGIONS = opts(RELIGION_KEYS, t);
+  const LANGUAGES = opts(LANGUAGE_KEYS, t);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -102,9 +108,16 @@ export default function EditProfile() {
   const [looking, setLooking] = useState<"marriage" | "serious_relationship" | null>(null);
   const [ageMin, setAgeMin] = useState("");
   const [ageMax, setAgeMax] = useState("");
-  const [children, setChildren] = useState<"none" | "yes" | "no">("none");
-  const [education, setEducation] = useState("");
+  const [children, setChildren] = useState<"yes" | "no" | null>(null);
+  const [education, setEducation] = useState<string | null>(null);
+  const [religion, setReligion] = useState<string | null>(null);
+  const [languages, setLanguages] = useState<string[]>([]);
+  const [bio, setBio] = useState("");
   const [tiktok, setTiktok] = useState("");
+  const EDUCATION =
+    education && !BASE_EDUCATION.some((o) => o.value === education)
+      ? [...BASE_EDUCATION, { value: education, label: education }]
+      : BASE_EDUCATION;
   const [tiktokVerifyEnabled, setTiktokVerifyEnabled] = useState(false);
   const [tiktokVerifiedHandle, setTiktokVerifiedHandle] = useState("");
   const normalizedTiktok = tiktok.trim().replace(/^@/, "").toLowerCase();
@@ -144,9 +157,12 @@ export default function EditProfile() {
           if (p.preferred_age_min) setAgeMin(String(p.preferred_age_min));
           if (p.preferred_age_max) setAgeMax(String(p.preferred_age_max));
           setChildren(
-            p.has_children === true ? "yes" : p.has_children === false ? "no" : "none",
+            p.has_children === true ? "yes" : p.has_children === false ? "no" : null,
           );
           if (p.education_level) setEducation(p.education_level);
+          if (p.religion) setReligion(p.religion);
+          if (Array.isArray(p.languages)) setLanguages(p.languages);
+          if (p.bio) setBio(p.bio);
           if (p.tiktok_username) setTiktok(p.tiktok_username);
         } else if (me?.data?.address) {
           setAddress(me.data.address);
@@ -190,7 +206,7 @@ export default function EditProfile() {
     }
 
     if (!city.trim()) e.city = req;
-    if (!address.trim()) e.address = req;
+    if (address.trim().length < 3) e.address = t("app.err.addressMin");
     if (!/^\+[1-9]\d{6,14}$/.test(phone.trim())) e.phone = t("app.f.phoneHint");
     if (!profession.trim()) e.profession = req;
     if (!marital) e.marital_status = req;
@@ -203,11 +219,33 @@ export default function EditProfile() {
       e.preferred_age_max = t("app.err.maxAge");
     }
 
+    if (!children) e.has_children = req;
+    if (!education) e.education_level = req;
+    if (!religion) e.religion = req;
+    if (languages.length === 0) e.languages = t("app.err.languages");
+    if (bio.trim().length < 30) e.bio = t("app.err.bioMin");
+
     const tt = tiktok.replace(/^@/, "").trim();
     if (!/^[A-Za-z0-9_.]{2,50}$/.test(tt)) e.tiktok_username = t("app.err.tiktok");
 
     setErrors(e);
     return Object.keys(e).length === 0;
+  }
+
+  function clearError(key: string) {
+    setErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }
+
+  function toggleLanguage(code: string) {
+    setLanguages((prev) =>
+      prev.includes(code) ? prev.filter((item) => item !== code) : [...prev, code],
+    );
+    clearError("languages");
   }
 
   async function pickPhoto(slot: number) {
@@ -258,15 +296,18 @@ export default function EditProfile() {
       full_name: fullName.trim(),
       country_of_residence: country,
       city: city.trim(),
-      address: address.trim() || null,
+      address: address.trim(),
       phone: phone.trim(),
       profession: profession.trim(),
       marital_status: marital,
       looking_for: looking,
       preferred_age_min: Number(ageMin),
       preferred_age_max: Number(ageMax),
-      has_children: children === "none" ? null : children === "yes",
-      education_level: education.trim() || null,
+      has_children: children === "yes",
+      education_level: education,
+      religion,
+      languages,
+      bio: bio.trim(),
       tiktok_username: tiktok.trim(),
     };
 
@@ -476,14 +517,83 @@ export default function EditProfile() {
                   label={t("app.f.children")}
                   options={CHILDREN}
                   value={children}
-                  onChange={setChildren}
+                  onChange={(v) => {
+                    setChildren(v);
+                    clearError("has_children");
+                  }}
+                  error={errors.has_children}
                 />
               </Row>
 
+              <Row>
+                <SelectField
+                  half
+                  label={t("app.f.education")}
+                  options={EDUCATION}
+                  value={education}
+                  onChange={(v) => {
+                    setEducation(v);
+                    clearError("education_level");
+                  }}
+                  error={errors.education_level}
+                />
+                <SelectField
+                  half
+                  label={t("app.f.religion")}
+                  options={RELIGIONS}
+                  value={religion}
+                  onChange={(v) => {
+                    setReligion(v);
+                    clearError("religion");
+                  }}
+                  error={errors.religion}
+                />
+              </Row>
+
+              <View>
+                <Text style={styles.fieldLabel}>{t("app.f.languages")}</Text>
+                <View style={styles.langRow}>
+                  {LANGUAGES.map((o) => {
+                    const active = languages.includes(o.value);
+                    return (
+                      <Pressable
+                        key={o.value}
+                        onPress={() => toggleLanguage(o.value)}
+                        style={[styles.langPill, active && styles.langPillActive]}
+                        accessibilityRole="button"
+                      >
+                        <Text
+                          style={[
+                            styles.langPillText,
+                            active && styles.langPillTextActive,
+                          ]}
+                        >
+                          {o.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                {errors.languages ? (
+                  <Text style={styles.langError}>{errors.languages}</Text>
+                ) : null}
+              </View>
+
               <Field
-                label={t("app.f.education")}
-                value={education}
-                onChangeText={setEducation}
+                label={t("app.f.bio")}
+                value={bio}
+                onChangeText={(val) => {
+                  setBio(val);
+                  clearError("bio");
+                }}
+                placeholder={t("app.f.bioPlaceholder")}
+                multiline
+                numberOfLines={4}
+                textAlignVertical="top"
+                maxLength={1000}
+                style={styles.bioInput}
+                hint={t("app.f.bioHint").replace("{n}", String(bio.trim().length))}
+                error={errors.bio}
               />
 
               <TikTokField
@@ -683,5 +793,43 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0, 0, 0, 0.45)",
     alignItems: "center",
     justifyContent: "center",
+  },
+  fieldLabel: {
+    fontFamily: fonts.sansSemiBold,
+    color: light.text,
+    fontSize: 13,
+    marginBottom: 8,
+  },
+  langRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  langPill: {
+    borderWidth: 1,
+    borderColor: light.border,
+    backgroundColor: light.white,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  langPillActive: {
+    borderColor: light.gold,
+    backgroundColor: light.gold,
+  },
+  langPillText: {
+    fontFamily: fonts.sans,
+    fontSize: 13,
+    color: light.text,
+  },
+  langPillTextActive: {
+    fontFamily: fonts.sansSemiBold,
+    color: "#12090D",
+  },
+  langError: {
+    fontFamily: fonts.sans,
+    color: light.error,
+    fontSize: 12,
+    marginTop: 6,
+  },
+  bioInput: {
+    minHeight: 104,
+    paddingTop: 12,
   },
 });

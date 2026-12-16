@@ -19,11 +19,83 @@ export const LOOKING_KEYS: OptKey<"marriage" | "serious_relationship">[] = [
   { value: "serious_relationship", key: "looking.serious_relationship" },
 ];
 
-export const CHILDREN_KEYS: OptKey<"none" | "yes" | "no">[] = [
-  { value: "none", key: "children.none" },
+export const CHILDREN_KEYS: OptKey<"yes" | "no">[] = [
   { value: "yes", key: "children.yes" },
   { value: "no", key: "children.no" },
 ];
+
+export const EDUCATION_KEYS: OptKey<
+  "secondary" | "vocational" | "bachelor" | "master" | "doctorate" | "other"
+>[] = [
+  { value: "secondary", key: "education.secondary" },
+  { value: "vocational", key: "education.vocational" },
+  { value: "bachelor", key: "education.bachelor" },
+  { value: "master", key: "education.master" },
+  { value: "doctorate", key: "education.doctorate" },
+  { value: "other", key: "education.other" },
+];
+
+export const RELIGION_KEYS: OptKey<
+  | "christian_catholic"
+  | "christian_protestant"
+  | "muslim"
+  | "traditional"
+  | "spiritual"
+  | "none"
+  | "prefer_not_to_say"
+>[] = [
+  { value: "christian_catholic", key: "religion.christian_catholic" },
+  { value: "christian_protestant", key: "religion.christian_protestant" },
+  { value: "muslim", key: "religion.muslim" },
+  { value: "traditional", key: "religion.traditional" },
+  { value: "spiritual", key: "religion.spiritual" },
+  { value: "none", key: "religion.none" },
+  { value: "prefer_not_to_say", key: "religion.prefer_not_to_say" },
+];
+
+export const LANGUAGE_KEYS: OptKey<
+  "fr" | "en" | "ew" | "kbp" | "mina" | "kotokoli" | "other"
+>[] = [
+  { value: "fr", key: "langOpt.fr" },
+  { value: "en", key: "langOpt.en" },
+  { value: "ew", key: "langOpt.ew" },
+  { value: "kbp", key: "langOpt.kbp" },
+  { value: "mina", key: "langOpt.mina" },
+  { value: "kotokoli", key: "langOpt.kotokoli" },
+  { value: "other", key: "langOpt.other" },
+];
+
+export function isStrictEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
+export function isStrongPassword(password: string): boolean {
+  return password.length >= 8 && /[A-Za-z]/.test(password) && /\d/.test(password);
+}
+
+export function sanitizeOtp(value: string): string {
+  return value.replace(/\D/g, "").slice(0, 6);
+}
+
+export function isValidOtp(value: string): boolean {
+  return /^\d{6}$/.test(value.trim());
+}
+
+export function optionLabelWithFallback(
+  list: Option<string>[],
+  value: string | null | undefined,
+): string {
+  if (!value) return "-";
+  return list.find((o) => o.value === value)?.label ?? value;
+}
+
+export function languagesLabel(
+  list: Option<string>[],
+  values: readonly string[] | undefined,
+): string {
+  if (!values || values.length === 0) return "-";
+  return values.map((v) => optionLabelWithFallback(list, v)).join(", ");
+}
 
 export function opts<T extends string>(
   list: OptKey<T>[],
@@ -61,6 +133,9 @@ export type ProfilePayloadData = {
   preferred_age_max?: number;
   has_children?: boolean | null;
   education_level?: string | null;
+  bio?: string | null;
+  religion?: string | null;
+  languages?: string[];
   tiktok_username?: string;
 };
 

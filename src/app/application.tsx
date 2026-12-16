@@ -1,6 +1,6 @@
 import { Link, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { Pressable, Image, StyleSheet, Text, View } from "react-native";
 import { apiRequest, asApiError } from "../api/client";
 import DateField from "../components/DateField";
 import PhotoStep from "../components/PhotoStep";
@@ -25,11 +25,16 @@ import {
   ageFrom,
   CHILDREN_KEYS,
   DIAL_CODES,
+  EDUCATION_KEYS,
   GENDER_KEYS,
   labelOf,
+  LANGUAGE_KEYS,
+  languagesLabel,
   LOOKING_KEYS,
   MARITAL_KEYS,
+  optionLabelWithFallback,
   opts,
+  RELIGION_KEYS,
   type ProfilePayloadData,
 } from "../config/profileOptions";
 import { MIN_AGE } from "../config/rules";
@@ -80,6 +85,9 @@ export default function Application() {
   const MARITAL = opts(MARITAL_KEYS, t);
   const LOOKING = opts(LOOKING_KEYS, t);
   const CHILDREN = opts(CHILDREN_KEYS, t);
+  const BASE_EDUCATION = opts(EDUCATION_KEYS, t);
+  const RELIGIONS = opts(RELIGION_KEYS, t);
+  const LANGUAGES = opts(LANGUAGE_KEYS, t);
 
   const [fullName, setFullName] = useState("");
   const [dob, setDob] = useState(""); // "AAAA-MM-JJ"
@@ -97,9 +105,17 @@ export default function Application() {
   >(null);
   const [ageMin, setAgeMin] = useState("");
   const [ageMax, setAgeMax] = useState("");
-  const [children, setChildren] = useState<"none" | "yes" | "no">("none");
-  const [education, setEducation] = useState("");
+  const [children, setChildren] = useState<"yes" | "no" | null>(null);
+  const [education, setEducation] = useState<string | null>(null);
+  const [religion, setReligion] = useState<string | null>(null);
+  const [languages, setLanguages] = useState<string[]>([]);
+  const [bio, setBio] = useState("");
   const [tiktok, setTiktok] = useState("");
+
+  const EDUCATION =
+    education && !BASE_EDUCATION.some((o) => o.value === education)
+      ? [...BASE_EDUCATION, { value: education, label: education }]
+      : BASE_EDUCATION;
   const [tiktokVerifyEnabled, setTiktokVerifyEnabled] = useState(false);
   const [tiktokVerifiedHandle, setTiktokVerifiedHandle] = useState("");
   const normalizedTiktok = tiktok.trim().replace(/^@/, "").toLowerCase();
@@ -144,9 +160,12 @@ export default function Application() {
           if (p.preferred_age_min) setAgeMin(String(p.preferred_age_min));
           if (p.preferred_age_max) setAgeMax(String(p.preferred_age_max));
           setChildren(
-            p.has_children === true ? "yes" : p.has_children === false ? "no" : "none",
+            p.has_children === true ? "yes" : p.has_children === false ? "no" : null,
           );
           if (p.education_level) setEducation(p.education_level);
+          if (p.religion) setReligion(p.religion);
+          if (Array.isArray(p.languages)) setLanguages(p.languages);
+          if (p.bio) setBio(p.bio);
           if (p.tiktok_username) setTiktok(p.tiktok_username);
         } else if (me?.data?.address) {
           setAddress(me.data.address);
@@ -200,7 +219,7 @@ export default function Application() {
 
     if (!gender) e.gender = req;
     if (!city.trim()) e.city = req;
-    if (!address.trim()) e.address = req;
+    if (address.trim().length < 3) e.address = t("app.err.addressMin");
     if (!/^\+[1-9]\d{7,14}$/.test(phone)) e.phone = t("app.f.phoneHint");
     if (!profession.trim()) e.profession = req;
     if (!marital) e.marital_status = req;
@@ -213,12 +232,25 @@ export default function Application() {
     if (!ageMax || !Number.isInteger(max) || max > 99 || max < min)
       e.preferred_age_max = t("app.err.maxAge");
 
+    if (!children) e.has_children = req;
+    if (!education) e.education_level = req;
+    if (!religion) e.religion = req;
+    if (languages.length === 0) e.languages = t("app.err.languages");
+    if (bio.trim().length < 30) e.bio = t("app.err.bioMin");
+
     const tt = tiktok.replace(/^@/, "");
     if (!/^[A-Za-z0-9_.]{2,50}$/.test(tt))
       e.tiktok_username = t("app.err.tiktok");
 
     setErrors(e);
     return Object.keys(e).length === 0;
+  }
+
+  function toggleLanguage(code: string) {
+    setLanguages((prev) =>
+      prev.includes(code) ? prev.filter((item) => item !== code) : [...prev, code],
+    );
+    clearError("languages");
   }
 
   async function onContinue() {
@@ -230,15 +262,18 @@ export default function Application() {
       nationality: "TG",
       country_of_residence: country,
       city: city.trim(),
-      address: address.trim() || null,
+      address: address.trim(),
       phone,
       profession: profession.trim(),
       marital_status: marital,
       looking_for: looking,
       preferred_age_min: Number(ageMin),
       preferred_age_max: Number(ageMax),
-      has_children: children === "none" ? null : children === "yes",
-      education_level: education.trim() || null,
+      has_children: children === "yes",
+      education_level: education,
+      religion,
+      languages,
+      bio: bio.trim(),
       tiktok_username: tiktok,
     };
 
@@ -296,6 +331,11 @@ export default function Application() {
     [t("app.review.situation"), labelOf(MARITAL, marital)],
     [t("app.f.looking"), labelOf(LOOKING, looking)],
     [t("app.review.prefAge"), `${ageMin} – ${ageMax} ${t("common.years")}`],
+    [t("app.f.children"), labelOf(CHILDREN, children)],
+    [t("app.f.education"), optionLabelWithFallback(EDUCATION, education)],
+    [t("app.f.religion"), optionLabelWithFallback(RELIGIONS, religion)],
+    [t("app.f.languages"), languagesLabel(LANGUAGES, languages)],
+    [t("app.f.bio"), bio.trim() || "-"],
     ["TikTok", tiktok.startsWith("@") ? tiktok : `@${tiktok}`],
   ];
 
@@ -460,19 +500,84 @@ export default function Application() {
                   label={t("app.f.children")}
                   options={CHILDREN}
                   value={children}
-                  onChange={setChildren}
+                  onChange={(v) => {
+                    setChildren(v);
+                    clearError("has_children");
+                  }}
+                  error={errors.has_children}
                 />
               </Row>
 
               <Row>
-                <Field
+                <SelectField
                   half
                   label={t("app.f.education")}
+                  options={EDUCATION}
                   value={education}
-                  onChangeText={setEducation}
+                  onChange={(v) => {
+                    setEducation(v);
+                    clearError("education_level");
+                  }}
+                  error={errors.education_level}
                 />
-                {!narrow ? <View style={styles.spacer} /> : null}
+                <SelectField
+                  half
+                  label={t("app.f.religion")}
+                  options={RELIGIONS}
+                  value={religion}
+                  onChange={(v) => {
+                    setReligion(v);
+                    clearError("religion");
+                  }}
+                  error={errors.religion}
+                />
               </Row>
+
+              <View>
+                <Text style={styles.fieldLabel}>{t("app.f.languages")}</Text>
+                <View style={styles.langRow}>
+                  {LANGUAGES.map((o) => {
+                    const active = languages.includes(o.value);
+                    return (
+                      <Pressable
+                        key={o.value}
+                        onPress={() => toggleLanguage(o.value)}
+                        style={[styles.langPill, active && styles.langPillActive]}
+                        accessibilityRole="button"
+                      >
+                        <Text
+                          style={[
+                            styles.langPillText,
+                            active && styles.langPillTextActive,
+                          ]}
+                        >
+                          {o.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                {errors.languages ? (
+                  <Text style={styles.langError}>{errors.languages}</Text>
+                ) : null}
+              </View>
+
+              <Field
+                label={t("app.f.bio")}
+                value={bio}
+                onChangeText={(val) => {
+                  setBio(val);
+                  clearError("bio");
+                }}
+                placeholder={t("app.f.bioPlaceholder")}
+                multiline
+                numberOfLines={4}
+                textAlignVertical="top"
+                maxLength={1000}
+                style={styles.bioInput}
+                hint={t("app.f.bioHint").replace("{n}", String(bio.trim().length))}
+                error={errors.bio}
+              />
 
               <TikTokField
                 label={t("app.f.tiktok")}
@@ -584,6 +689,44 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   spacer: { flex: 1 },
+  fieldLabel: {
+    fontFamily: fonts.sansSemiBold,
+    color: light.text,
+    fontSize: 13,
+    marginBottom: 8,
+  },
+  langRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  langPill: {
+    borderWidth: 1,
+    borderColor: light.border,
+    backgroundColor: light.white,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  langPillActive: {
+    borderColor: light.gold,
+    backgroundColor: light.gold,
+  },
+  langPillText: {
+    fontFamily: fonts.sans,
+    fontSize: 13,
+    color: light.text,
+  },
+  langPillTextActive: {
+    fontFamily: fonts.sansSemiBold,
+    color: "#12090D",
+  },
+  langError: {
+    fontFamily: fonts.sans,
+    color: light.error,
+    fontSize: 12,
+    marginTop: 6,
+  },
+  bioInput: {
+    minHeight: 104,
+    paddingTop: 12,
+  },
   continueWrap: { alignItems: "flex-end", marginTop: 24 },
   summaryError: {
     fontFamily: fonts.sans,
