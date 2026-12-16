@@ -6,6 +6,7 @@ import DateField from "../components/DateField";
 import PhotoStep from "../components/PhotoStep";
 import SelectField from "../components/SelectField";
 import TikTokButton from "../components/TikTokButton";
+import TikTokField from "../components/TikTokField";
 import {
   ButtonRow,
   Card,
@@ -99,6 +100,7 @@ export default function Application() {
   const [children, setChildren] = useState<"none" | "yes" | "no">("none");
   const [education, setEducation] = useState("");
   const [tiktok, setTiktok] = useState("");
+  const [tiktokVerifyEnabled, setTiktokVerifyEnabled] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const [photos, setPhotos] = useState<string[]>([]);
@@ -112,8 +114,15 @@ export default function Application() {
     Promise.all([
       apiRequest<ApplicationResponse>("GET", "/application"),
       apiRequest<MeAddressResponse>("GET", "/auth/me").catch(() => null),
+      apiRequest<{ data: { tiktok_verification_enabled?: boolean } }>(
+        "GET",
+        "/config",
+      ).catch(() => null),
     ])
-      .then(([res, me]) => {
+      .then(([res, me, cfg]) => {
+        if (cfg?.data?.tiktok_verification_enabled) {
+          setTiktokVerifyEnabled(true);
+        }
         const p = res.data.profile;
         if (p) {
           if (p.full_name) setFullName(p.full_name);
@@ -460,14 +469,20 @@ export default function Application() {
                 {!narrow ? <View style={styles.spacer} /> : null}
               </Row>
 
-              <Field
+              <TikTokField
                 label={t("app.f.tiktok")}
                 value={tiktok}
-                onChangeText={setTiktok}
-                autoCapitalize="none"
-                placeholder="@kofi_m"
+                onChangeText={(val) => {
+                  setTiktok(val);
+                  clearError("tiktok_username");
+                }}
                 error={errors.tiktok_username}
                 hint={t("app.f.tiktokHint")}
+                verificationEnabled={tiktokVerifyEnabled}
+                onError={(msg) => {
+                  if (msg) setErrors((prev) => ({ ...prev, tiktok_username: msg }));
+                  else clearError("tiktok_username");
+                }}
               />
               <TikTokButton variant="light" />
             </Grid>

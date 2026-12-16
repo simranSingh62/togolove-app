@@ -61,13 +61,30 @@ type PaymentMethodOption = {
   configured: boolean;
 };
 type MethodsResponse = { data: PaymentMethodOption[] };
-type ConfigResponse = { data: { fee_amount: number } };
+type ConfigResponse = { data: { fee_amount: number; fee_currency?: string } };
 type MeResponse = { data: { status: string } };
 
-type Phase = "idle" | "starting" | "waiting" | "paid" | "failed" | "cancelled";
+type Phase =
+  | "idle"
+  | "starting"
+  | "waiting"
+  | "submitted"
+  | "paid"
+  | "failed"
+  | "cancelled";
 
-function money(n: number) {
-  return `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} FCFA`;
+const MANUAL_PROOF_METHODS = new Set([
+  "pi_spi",
+  "mixx_yas",
+  "flooz",
+  "bank_transfer",
+  "local_mobile",
+  "cash_deposit",
+]);
+
+function money(n: number, currency?: string) {
+  const unit = !currency || currency.toUpperCase() === "XOF" ? "FCFA" : currency.toUpperCase();
+  return `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} ${unit}`;
 }
 
 export default function Payment() {
@@ -76,13 +93,17 @@ export default function Payment() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [paymentId, setPaymentId] = useState<number | null>(null);
   const [fee, setFee] = useState<number | null>(null);
+  const [currency, setCurrency] = useState<string>("XOF");
   const [methods, setMethods] = useState<PaymentMethodOption[]>([]);
   const [selectedMethod, setSelectedMethod] = useState<string>("");
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
     apiRequest<ConfigResponse>("GET", "/config")
-      .then((res) => setFee(res.data.fee_amount))
+      .then((res) => {
+        setFee(res.data.fee_amount);
+        if (res.data.fee_currency) setCurrency(res.data.fee_currency);
+      })
       .catch(() => {});
     apiRequest<MethodsResponse>("GET", "/payments/methods")
       .then((res) => {
@@ -126,7 +147,12 @@ export default function Payment() {
         if (s === "paid") setPhase("paid");
         else if (s === "failed") setPhase("failed");
         else if (s === "cancelled") setPhase("cancelled");
-        else await checkApplicationActive();
+        else if (
+          res.data.payment_method &&
+          MANUAL_PROOF_METHODS.has(res.data.payment_method)
+        ) {
+          setPhase("submitted");
+        } else await checkApplicationActive();
       } catch {
         await checkApplicationActive();
       }
@@ -227,7 +253,7 @@ export default function Payment() {
     if (paymentId !== null) checkPayment(paymentId);
   }
 
-  const amountText = fee ? money(fee) : "";
+  const amountText = fee ? money(fee, currency) : "";
 
   return (
     <Screen>
@@ -329,6 +355,19 @@ export default function Payment() {
                 </View>
               </View>
             )}
+          </View>
+        )}
+
+        {phase === "submitted" && (
+          <View>
+            <View style={styles.okCircle}>
+              <Text style={styles.okTick}>✓</Text>
+            </View>
+            <Text style={styles.title}>{t("payment.submittedTitle")}</Text>
+            <Text style={styles.text}>{t("payment.submittedText")}</Text>
+            <ButtonRow>
+              <PrimaryButton title={t("common.continue")} onPress={onContinue} />
+            </ButtonRow>
           </View>
         )}
 

@@ -15,6 +15,7 @@ import { apiRequest, asApiError } from "../api/client";
 import { uploadMemberPhoto } from "../api/photos";
 import DateField from "../components/DateField";
 import SelectField from "../components/SelectField";
+import TikTokField from "../components/TikTokField";
 import {
   ButtonRow,
   Card,
@@ -104,14 +105,22 @@ export default function EditProfile() {
   const [children, setChildren] = useState<"none" | "yes" | "no">("none");
   const [education, setEducation] = useState("");
   const [tiktok, setTiktok] = useState("");
+  const [tiktokVerifyEnabled, setTiktokVerifyEnabled] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     Promise.all([
       apiRequest<ApplicationResponse>("GET", "/application"),
       apiRequest<MeResponse>("GET", "/auth/me").catch(() => null),
+      apiRequest<{ data: { tiktok_verification_enabled?: boolean } }>(
+        "GET",
+        "/config",
+      ).catch(() => null),
     ])
-      .then(([res, me]) => {
+      .then(([res, me, cfg]) => {
+        if (cfg?.data?.tiktok_verification_enabled) {
+          setTiktokVerifyEnabled(true);
+        }
         if (me?.data?.email) setAccountEmail(me.data.email);
         const p = res.data.profile;
         if (p) {
@@ -472,13 +481,28 @@ export default function EditProfile() {
                 onChangeText={setEducation}
               />
 
-              <Field
+              <TikTokField
                 label={t("app.f.tiktok")}
                 value={tiktok}
-                onChangeText={setTiktok}
-                autoCapitalize="none"
-                placeholder="@kofi_m"
+                onChangeText={(val) => {
+                  setTiktok(val);
+                  setErrors((prev) => {
+                    if (!prev.tiktok_username) return prev;
+                    const next = { ...prev };
+                    delete next.tiktok_username;
+                    return next;
+                  });
+                }}
                 error={errors.tiktok_username}
+                verificationEnabled={tiktokVerifyEnabled}
+                onError={(msg) =>
+                  setErrors((prev) => {
+                    if (msg) return { ...prev, tiktok_username: msg };
+                    const next = { ...prev };
+                    delete next.tiktok_username;
+                    return next;
+                  })
+                }
               />
             </Grid>
 

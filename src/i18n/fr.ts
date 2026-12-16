@@ -144,6 +144,9 @@ export const fr = {
   "app.err.min18": "Minimum 18.",
   "app.err.maxAge": "Entre l’âge minimum et 99.",
   "app.err.tiktok": "2 à 50 caractères : lettres, chiffres, _ ou .",
+  "app.tiktok.verify": "Vérifier",
+  "app.tiktok.verified": "Vérifié",
+  "app.tiktok.followers": "abonnés",
   "app.err.fix": "Veuillez corriger les champs en rouge ci-dessus.",
   "app.err.submit": "Envoi impossible. Vérifiez votre connexion et réessayez.",
   "app.review.title": "Vérifiez vos informations",
@@ -258,6 +261,9 @@ export const fr = {
   "payment.paidTitle": "Paiement confirmé",
   "payment.paidText":
     "Merci ! Votre adhésion est active. Un e-mail de confirmation vous a été envoyé, et vous serez notifié(e) lorsqu’une mise en relation vous sera proposée.",
+  "payment.submittedTitle": "Preuve de paiement envoyée",
+  "payment.submittedText":
+    "Votre justificatif de virement ou référence a bien été enregistré. Dès confirmation de la réception, votre compte deviendra Membre actif automatiquement.",
   "payment.failedTitle": "Le paiement a échoué",
   "payment.cancelledTitle": "Le paiement a été annulé",
   "payment.failedText":

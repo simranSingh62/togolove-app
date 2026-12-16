@@ -143,6 +143,9 @@ export const en: Record<TranslationKey, string> = {
   "app.err.min18": "Minimum 18.",
   "app.err.maxAge": "Between the minimum age and 99.",
   "app.err.tiktok": "2 to 50 characters: letters, digits, _ or .",
+  "app.tiktok.verify": "Verify",
+  "app.tiktok.verified": "Verified",
+  "app.tiktok.followers": "followers",
   "app.err.fix": "Please correct the fields in red above.",
   "app.err.submit": "Unable to send. Check your connection and try again.",
   "app.review.title": "Check your information",
@@ -253,6 +256,9 @@ export const en: Record<TranslationKey, string> = {
   "payment.paidTitle": "Payment confirmed",
   "payment.paidText":
     "Thank you! Your membership is active. A confirmation email has been sent to you, and you will be notified when a match is proposed to you.",
+  "payment.submittedTitle": "Payment proof submitted",
+  "payment.submittedText":
+    "Your bank transfer or payment reference has been received. As soon as our team confirms receipt, your membership becomes Active automatically.",
   "payment.failedTitle": "The payment failed",
   "payment.cancelledTitle": "The payment was cancelled",
   "payment.failedText":
