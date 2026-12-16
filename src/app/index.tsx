@@ -138,6 +138,13 @@ export default function Welcome() {
 
         <TikTokButton variant="dark" />
 
+        <Pressable
+          style={styles.supportLink}
+          onPress={() => router.push("/support-chat")}
+        >
+          <Text style={styles.supportLinkText}>{t("supportChat.openBtn")}</Text>
+        </Pressable>
+
         <Text style={styles.note}>{t("welcome.note")}</Text>
       </View>
     </SafeAreaView>
@@ -186,6 +193,16 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansSemiBold,
     color: colors.gold,
     fontSize: 16,
+  },
+  supportLink: {
+    alignItems: "center",
+    paddingVertical: 6,
+  },
+  supportLinkText: {
+    fontFamily: fonts.sansSemiBold,
+    color: colors.gold,
+    fontSize: 14,
+    textDecorationLine: "underline",
   },
   note: {
     fontFamily: fonts.sans,

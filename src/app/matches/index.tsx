@@ -184,10 +184,10 @@ export default function Matches() {
           <Pressable
             accessibilityRole="button"
             style={[styles.shortcutRow, styles.shortcutLast]}
-            onPress={() => router.push("/report")}
+            onPress={() => router.push("/support-chat")}
           >
             <View style={styles.shortcutIcon}>
-              <Ionicons name="help-circle-outline" size={18} color={light.goldDark} />
+              <Ionicons name="chatbubble-ellipses-outline" size={18} color={light.goldDark} />
             </View>
             <View style={styles.shortcutText}>
               <Text style={styles.shortcutLabel}>{t("matches.shortcutSupport")}</Text>

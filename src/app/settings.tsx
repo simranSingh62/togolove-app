@@ -154,6 +154,12 @@ export default function Settings() {
         <Text style={styles.section}>{t("settings.assistance")}</Text>
 
         <RowItem
+          label={t("settings.supportChat")}
+          sub={t("settings.supportChatSub")}
+          onPress={() => router.push("/support-chat")}
+        />
+
+        <RowItem
           label={t("settings.report")}
           last={!supportEmail}
           onPress={() => router.push("/report")}

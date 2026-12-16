@@ -390,6 +390,13 @@ export default function Status() {
                 />
               </ButtonRow>
             )}
+
+            <ButtonRow>
+              <SecondaryButton
+                title={t("supportChat.openBtn")}
+                onPress={() => router.push("/support-chat")}
+              />
+            </ButtonRow>
           </>
         )}
       </Card>
