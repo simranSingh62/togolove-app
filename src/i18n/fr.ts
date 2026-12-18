@@ -117,6 +117,8 @@ export const fr = {
   "settings.account": "Compte",
   "settings.logout": "Se déconnecter",
   "settings.loggingOut": "Déconnexion...",
+  "settings.logoutConfirmTitle": "Déconnexion",
+  "settings.logoutConfirmText": "Voulez-vous vraiment vous déconnecter ?",
   "settings.delete": "Supprimer mon compte",
   "settings.version": "TOGOLOVE · Version",
   "app.title": "Votre candidature",

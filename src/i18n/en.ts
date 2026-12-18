@@ -117,6 +117,8 @@ export const en: Record<TranslationKey, string> = {
   "settings.account": "Account",
   "settings.logout": "Log out",
   "settings.loggingOut": "Logging out...",
+  "settings.logoutConfirmTitle": "Log out",
+  "settings.logoutConfirmText": "Are you sure you really want to log out?",
   "settings.delete": "Delete my account",
   "settings.version": "TOGOLOVE · Version",
   "app.title": "Your application",

@@ -9,7 +9,6 @@ import {
   Image,
   KeyboardAvoidingView,
   Linking,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -25,6 +24,7 @@ import {
   type ChatMediaAttachment,
   sendMatchChatMessage,
 } from "../../api/matches";
+import { PhotoPreviewModal } from "../../components/PhotoThumbGrid";
 import { PrimaryButton } from "../../components/ui";
 import { fonts, light } from "../../config/theme";
 import { useT } from "../../i18n";
@@ -245,7 +245,7 @@ export default function MatchChatScreen() {
             accessibilityRole="button"
           >
             <Ionicons name="arrow-back" size={18} color={light.pageGold} />
-            <Text style={styles.backText}>{t("common.back")}</Text>
+            <Text style={styles.backText}>{t("common.backBtn")}</Text>
           </Pressable>
           <View style={styles.headerCenter}>
             <Text style={styles.headerTitle} numberOfLines={1}>
@@ -519,29 +519,10 @@ export default function MatchChatScreen() {
         </View>
       </KeyboardAvoidingView>
 
-      <Modal
-        visible={!!previewImage}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPreviewImage(null)}
-      >
-        <View style={styles.modalBackdrop}>
-          <Pressable
-            style={styles.modalClose}
-            onPress={() => setPreviewImage(null)}
-            accessibilityRole="button"
-          >
-            <Ionicons name="close" size={26} color={light.white} />
-          </Pressable>
-          {previewImage ? (
-            <Image
-              source={{ uri: previewImage }}
-              style={styles.modalImage}
-              resizeMode="contain"
-            />
-          ) : null}
-        </View>
-      </Modal>
+      <PhotoPreviewModal
+        uri={previewImage}
+        onClose={() => setPreviewImage(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -786,24 +767,6 @@ const styles = StyleSheet.create({
     backgroundColor: light.goldSoft,
     alignItems: "center",
     justifyContent: "center",
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.92)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 16,
-  },
-  modalClose: {
-    position: "absolute",
-    top: 48,
-    right: 20,
-    zIndex: 10,
-    padding: 8,
-  },
-  modalImage: {
-    width: "100%",
-    height: "80%",
   },
   msgMeta: {
     fontFamily: fonts.sans,

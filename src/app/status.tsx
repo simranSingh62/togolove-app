@@ -532,6 +532,7 @@ export default function Status() {
                     uri: p.url,
                     label: t("photos.label").replace("{n}", String(p.slot)),
                   }))}
+                expandable
               />
             </>
           )}

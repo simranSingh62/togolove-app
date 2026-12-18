@@ -647,6 +647,7 @@ export default function Application() {
                 uri,
                 label: t("photos.label").replace("{n}", String(i + 1)),
               }))}
+              expandable
             />
 
             <Text style={styles.notice}>{t("app.review.notice")}</Text>

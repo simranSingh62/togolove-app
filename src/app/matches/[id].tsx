@@ -327,6 +327,7 @@ export default function MatchDetail() {
                   gap={10}
                   radius={12}
                   marginTop={16}
+                  expandable
                 />
               </Card>
 

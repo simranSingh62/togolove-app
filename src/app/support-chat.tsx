@@ -112,7 +112,7 @@ export default function SupportChatScreen() {
             accessibilityRole="button"
           >
             <Ionicons name="arrow-back" size={18} color={light.pageGold} />
-            <Text style={styles.backText}>{t("common.back")}</Text>
+            <Text style={styles.backText}>{t("common.backBtn")}</Text>
           </Pressable>
           <View style={styles.headerCenter}>
             <Text style={styles.headerTitle} numberOfLines={1}>

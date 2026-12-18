@@ -1,7 +1,7 @@
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { apiRequest } from "../api/client";
 import { clearToken } from "../auth/session";
@@ -71,14 +71,6 @@ export default function Settings() {
       .catch(() => {});
   }, []);
 
-  function goBack() {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace("/");
-    }
-  }
-
   // Logout function
   async function logout() {
     if (busy) return;
@@ -112,12 +104,32 @@ export default function Settings() {
     }
   }
 
+  function confirmLogout() {
+    if (busy) return;
+    if (Platform.OS === "web") {
+      if (window.confirm(t("settings.logoutConfirmText"))) {
+        void logout();
+      }
+      return;
+    }
+    Alert.alert(
+      t("settings.logoutConfirmTitle"),
+      t("settings.logoutConfirmText"),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("settings.logout"),
+          style: "destructive",
+          onPress: () => {
+            void logout();
+          },
+        },
+      ],
+    );
+  }
+
   return (
     <Screen tab="settings">
-      <Pressable onPress={goBack} accessibilityRole="button">
-        <Text style={styles.back}>{t("settings.back")}</Text>
-      </Pressable>
-
       <PageTitle>{t("settings.title")}</PageTitle>
 
       <Card>
@@ -181,7 +193,7 @@ export default function Settings() {
         <RowItem
           label={busy ? t("settings.loggingOut") : t("settings.logout")}
           right=""
-          onPress={logout}
+          onPress={confirmLogout}
         />
 
         <RowItem
@@ -202,12 +214,6 @@ export default function Settings() {
 }
 
 const styles = StyleSheet.create({
-  back: {
-    fontFamily: fonts.sans,
-    color: light.pageGold,
-    fontSize: 15,
-  },
-
   section: {
     fontFamily: fonts.serif,
     fontSize: 18,
