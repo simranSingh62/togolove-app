@@ -1,9 +1,8 @@
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import * as ScreenCapture from "expo-screen-capture";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
-  Image,
   Linking,
   Platform,
   Pressable,
@@ -14,13 +13,16 @@ import {
 } from "react-native";
 import { apiRequest, asApiError } from "../../api/client";
 import { blockMatchPartner } from "../../api/matches";
+import { PhotoThumbGrid } from "../../components/PhotoThumbGrid";
 import {
   ButtonRow,
   Card,
   PageTitle,
   PrimaryButton,
   Screen,
+  type ScrollFocusTarget,
   SecondaryButton,
+  useScreenFocusScroll,
 } from "../../components/ui";
 import { fonts, light } from "../../config/theme";
 import { useT } from "../../i18n";
@@ -43,6 +45,8 @@ export default function MatchDetail() {
   const [blockReason, setBlockReason] = useState("");
   const [blocking, setBlocking] = useState(false);
   const [blockError, setBlockError] = useState<string | null>(null);
+  const blockBoxRef = useRef<ScrollFocusTarget | null>(null);
+  const notifyFocusScroll = useScreenFocusScroll();
 
   async function onConfirmBlock() {
     if (!match || blocking) return;
@@ -310,20 +314,20 @@ export default function MatchDetail() {
                   />
                 </ButtonRow>
 
-                <View style={styles.grid}>
-                  {[...p.photos]
+                <PhotoThumbGrid
+                  photos={[...p.photos]
                     .sort((a, b) => a.slot - b.slot)
-                    .map((ph) => (
-                      <View key={ph.slot} style={styles.photoWrap}>
-                        <Image source={{ uri: ph.url }} style={styles.photo} />
-                        <View style={styles.pill}>
-                          <Text style={styles.pillText}>
-                            {t("photos.label").replace("{n}", String(ph.slot))}
-                          </Text>
-                        </View>
-                      </View>
-                    ))}
-                </View>
+                    .map((ph) => ({
+                      key: ph.slot,
+                      uri: ph.url,
+                      label: t("photos.label").replace("{n}", String(ph.slot)),
+                    }))}
+                  mobileCols={3}
+                  desktopCols={3}
+                  gap={10}
+                  radius={12}
+                  marginTop={16}
+                />
               </Card>
 
               <Card>
@@ -395,7 +399,7 @@ export default function MatchDetail() {
             </View>
 
             {blockOpen && (
-              <View style={styles.blockBox}>
+              <View ref={blockBoxRef} style={styles.blockBox}>
                 <Text style={styles.blockTitle}>{t("match.blockTitle")}</Text>
                 <Text style={styles.blockText}>{t("match.blockConfirmText")}</Text>
                 <TextInput
@@ -405,6 +409,7 @@ export default function MatchDetail() {
                   placeholder={t("match.blockReasonPlaceholder")}
                   placeholderTextColor={light.textMuted}
                   maxLength={500}
+                  onFocus={() => notifyFocusScroll(blockBoxRef.current)}
                 />
                 {blockError && <Text style={styles.error}>{blockError}</Text>}
                 <ButtonRow>
@@ -501,28 +506,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 21,
     textAlign: "center",
-  },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 16 },
-  photoWrap: {
-    width: "31%",
-    aspectRatio: 3 / 4,
-    borderRadius: 12,
-    overflow: "hidden",
-  },
-  photo: { width: "100%", height: "100%" },
-  pill: {
-    position: "absolute",
-    left: 6,
-    bottom: 6,
-    backgroundColor: light.text,
-    borderRadius: 8,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-  },
-  pillText: {
-    fontFamily: fonts.sansSemiBold,
-    color: light.white,
-    fontSize: 10,
   },
   link: { fontFamily: fonts.sansBold, color: light.goldDark, fontSize: 14 },
   privacy: {

@@ -1,7 +1,8 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { apiRequest } from "../api/client";
+import { PhotoThumbGrid } from "../components/PhotoThumbGrid";
 import {
   ButtonRow,
   Card,
@@ -523,17 +524,15 @@ export default function Status() {
           {photos.length > 0 && (
             <>
               <Text style={styles.photosLabel}>{t("profile.photosTitle")}</Text>
-              <View style={styles.thumbs}>
-                {[...photos]
+              <PhotoThumbGrid
+                photos={[...photos]
                   .sort((a, b) => a.slot - b.slot)
-                  .map((p) => (
-                    <Image
-                      key={p.slot}
-                      source={{ uri: p.url }}
-                      style={styles.thumb}
-                    />
-                  ))}
-              </View>
+                  .map((p) => ({
+                    key: p.slot,
+                    uri: p.url,
+                    label: t("photos.label").replace("{n}", String(p.slot)),
+                  }))}
+              />
             </>
           )}
 
@@ -598,8 +597,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginTop: 14,
   },
-  thumbs: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
-  thumb: { width: "18%", aspectRatio: 3 / 4, borderRadius: 8 },
 
   demo: { marginTop: 4 },
   demoLabel: {

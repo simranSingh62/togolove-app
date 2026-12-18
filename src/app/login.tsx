@@ -1,5 +1,5 @@
 import { Link, useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { apiRequest, asApiError } from "../api/client";
 import { routeForStatus } from "../auth/routing";
@@ -8,10 +8,12 @@ import {
   ButtonRow,
   Card,
   Field,
+  type FieldInputHandle,
   Grid,
   PageTitle,
   PrimaryButton,
   Screen,
+  useIsNarrow,
 } from "../components/ui";
 import { ENV } from "../config/env";
 import { fonts, light } from "../config/theme";
@@ -33,6 +35,8 @@ type AuthResponse = {
 export default function Login() {
   const router = useRouter();
   const t = useT();
+  const narrow = useIsNarrow();
+  const passwordRef = useRef<FieldInputHandle | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
@@ -84,7 +88,7 @@ export default function Login() {
       <View style={styles.logoWrap}>
         <Image
           source={require("../../assets/logo.png")}
-          style={styles.logo}
+          style={[styles.logo, narrow && styles.logoNarrow]}
           resizeMode="contain"
           accessibilityLabel="TOGOLOVE VIP Matchmaking"
         />
@@ -101,15 +105,25 @@ export default function Login() {
             placeholder={t("login.emailPlaceholder")}
             keyboardType="email-address"
             autoCapitalize="none"
+            autoComplete="email"
+            textContentType="emailAddress"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => passwordRef.current?.focus()}
             error={errors.email}
           />
           <Field
+            inputRef={passwordRef}
             label={t("login.password")}
             value={password}
             onChangeText={setPassword}
             placeholder="••••••••"
             secureTextEntry
             autoCapitalize="none"
+            autoComplete="password"
+            textContentType="password"
+            returnKeyType="go"
+            onSubmitEditing={onLogin}
             error={errors.password}
           />
         </Grid>
@@ -156,6 +170,7 @@ const styles = StyleSheet.create({
   back: { fontFamily: fonts.sans, color: light.pageGold, fontSize: 15 },
   logoWrap: { alignItems: "center", marginTop: 8 },
   logo: { width: 150, height: 150 },
+  logoNarrow: { width: 112, height: 112 },
   forgot: {
     fontFamily: fonts.sansSemiBold,
     alignSelf: "flex-end",

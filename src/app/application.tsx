@@ -1,9 +1,10 @@
 import { Link, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, Image, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { apiRequest, asApiError } from "../api/client";
 import DateField from "../components/DateField";
 import PhotoStep from "../components/PhotoStep";
+import { PhotoThumbGrid } from "../components/PhotoThumbGrid";
 import SelectField from "../components/SelectField";
 import TikTokButton from "../components/TikTokButton";
 import TikTokField from "../components/TikTokField";
@@ -19,7 +20,6 @@ import {
   Screen,
   SecondaryButton,
   Stepper,
-  useIsNarrow,
 } from "../components/ui";
 import {
   ageFrom,
@@ -77,7 +77,6 @@ export default function Application() {
   const router = useRouter();
   const t = useT();
   const locale = useLocale();
-  const narrow = useIsNarrow();
   const [step, setStep] = useState(1);
 
   const GENDERS = opts(GENDER_KEYS, t);
@@ -642,15 +641,13 @@ export default function Application() {
             </View>
 
             <Text style={styles.photosLabel}>{t("app.review.photos")}</Text>
-            <View style={styles.thumbs}>
-              {photos.map((uri, i) => (
-                <Image
-                  key={i}
-                  source={{ uri }}
-                  style={[styles.thumb, narrow && styles.thumbNarrow]}
-                />
-              ))}
-            </View>
+            <PhotoThumbGrid
+              photos={photos.map((uri, i) => ({
+                key: i,
+                uri,
+                label: t("photos.label").replace("{n}", String(i + 1)),
+              }))}
+            />
 
             <Text style={styles.notice}>{t("app.review.notice")}</Text>
 
@@ -776,9 +773,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginTop: 16,
   },
-  thumbs: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 },
-  thumb: { width: "18%", aspectRatio: 3 / 4, borderRadius: 8 },
-  thumbNarrow: { width: "31%" },
   notice: {
     fontFamily: fonts.sans,
     color: light.textMuted,

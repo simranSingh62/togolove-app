@@ -1,6 +1,19 @@
 import { Ionicons } from "@expo/vector-icons";
-import { ReactNode, useState } from "react";
 import {
+  type ComponentRef,
+  createContext,
+  ReactNode,
+  type Ref,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,6 +30,17 @@ import AppNav from "./AppNav";
 import LanguageSwitch from "./LanguageSwitch";
 
 export type Option<T extends string> = { value: T; label: string };
+export type ScrollFocusTarget = ComponentRef<typeof View>;
+export type FieldInputHandle = ComponentRef<typeof TextInput>;
+
+const ScreenScrollContext = createContext<(target: ScrollFocusTarget | null) => void>(
+  () => {},
+);
+
+/** Returns a callback that scrolls the nearest Screen container so focused controls stay above the keyboard. */
+export function useScreenFocusScroll() {
+  return useContext(ScreenScrollContext);
+}
 
 export function useIsNarrow() {
   return useWindowDimensions().width < 540;
@@ -24,19 +48,142 @@ export function useIsNarrow() {
 
 export function Screen(props: { children: ReactNode; tab?: AppTab }) {
   const narrow = useIsNarrow();
+  const { height: windowHeight } = useWindowDimensions();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+  const scrollYRef = useRef(0);
+  const kbdTopRef = useRef<number | null>(null);
+  const focusedViewRef = useRef<ScrollFocusTarget | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [androidKeyboardHeight, setAndroidKeyboardHeight] = useState(0);
+
+  const scrollTargetIntoView = useCallback(
+    (target: ScrollFocusTarget | null) => {
+      if (Platform.OS === "web" || !target || !scrollRef.current) return;
+      const kbdTop = kbdTopRef.current;
+      if (kbdTop === null) return;
+
+      target.measureInWindow((_x: number, y: number, _w: number, h: number) => {
+        if (h <= 0) return;
+        const visibleBottom = Math.min(kbdTop, windowHeight) - 24;
+        const targetBottom = y + h;
+        if (targetBottom > visibleBottom) {
+          const delta = targetBottom - visibleBottom + 24;
+          scrollRef.current?.scrollTo({
+            y: Math.max(0, scrollYRef.current + delta),
+            animated: true,
+          });
+        } else if (y < 60) {
+          scrollRef.current?.scrollTo({
+            y: Math.max(0, scrollYRef.current - (60 - y)),
+            animated: true,
+          });
+        }
+      });
+    },
+    [windowHeight],
+  );
+
+  const scheduleScrollIntoView = useCallback(
+    (target: ScrollFocusTarget | null) => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => {
+        scrollTargetIntoView(target);
+      }, 90);
+    },
+    [scrollTargetIntoView],
+  );
+
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    const showEvt =
+      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvt =
+      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+
+    const onShow = (e: {
+      endCoordinates: { height: number; screenY: number };
+    }) => {
+      const topY =
+        e.endCoordinates.screenY > 0
+          ? e.endCoordinates.screenY
+          : Math.max(0, windowHeight - e.endCoordinates.height);
+      kbdTopRef.current = topY;
+      if (Platform.OS === "android") {
+        setAndroidKeyboardHeight(
+          Math.max(0, Math.round(e.endCoordinates.height)),
+        );
+      }
+      if (focusedViewRef.current) {
+        scheduleScrollIntoView(focusedViewRef.current);
+      }
+    };
+
+    const onHide = () => {
+      kbdTopRef.current = null;
+      if (Platform.OS === "android") {
+        setAndroidKeyboardHeight(0);
+      }
+    };
+
+    const s1 = Keyboard.addListener(showEvt, onShow);
+    const s2 =
+      Platform.OS === "ios"
+        ? Keyboard.addListener("keyboardDidShow", onShow)
+        : null;
+    const s3 = Keyboard.addListener(hideEvt, onHide);
+
+    return () => {
+      s1.remove();
+      s2?.remove();
+      s3.remove();
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, [scheduleScrollIntoView, windowHeight]);
+
+  const registerFocus = useCallback(
+    (target: ScrollFocusTarget | null) => {
+      focusedViewRef.current = target;
+      if (target && kbdTopRef.current !== null) {
+        scheduleScrollIntoView(target);
+      }
+    },
+    [scheduleScrollIntoView],
+  );
+
   return (
     <SafeAreaView style={s.screen} edges={["top", "left", "right"]}>
-      <ScrollView
+      <KeyboardAvoidingView
         style={s.screen}
-        contentContainerStyle={[s.screenContent, narrow && s.screenContentNarrow]}
-        keyboardShouldPersistTaps="handled"
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <View style={s.column}>
-          <LanguageSwitch />
-          {props.tab ? <AppNav active={props.tab} /> : null}
-          {props.children}
-        </View>
-      </ScrollView>
+        <ScreenScrollContext.Provider value={registerFocus}>
+          <ScrollView
+            ref={scrollRef}
+            style={s.screen}
+            contentContainerStyle={[
+              s.screenContent,
+              narrow && s.screenContentNarrow,
+              Platform.OS === "android" && androidKeyboardHeight > 0
+                ? { paddingBottom: 32 + androidKeyboardHeight }
+                : null,
+            ]}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={
+              Platform.OS === "ios" ? "interactive" : "on-drag"
+            }
+            scrollEventThrottle={16}
+            onScroll={(e) => {
+              scrollYRef.current = e.nativeEvent.contentOffset.y;
+            }}
+          >
+            <View style={s.column}>
+              <LanguageSwitch />
+              {props.tab ? <AppNav active={props.tab} /> : null}
+              {props.children}
+            </View>
+          </ScrollView>
+        </ScreenScrollContext.Provider>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -126,6 +273,7 @@ type FieldProps = TextInputProps & {
   error?: string;
   hint?: ReactNode;
   half?: boolean;
+  inputRef?: Ref<FieldInputHandle>;
 };
 
 export function Field({
@@ -135,21 +283,32 @@ export function Field({
   half,
   style,
   secureTextEntry,
+  inputRef,
+  onFocus,
   ...rest
 }: FieldProps) {
   const narrow = useIsNarrow();
   const [revealed, setRevealed] = useState(false);
+  const fieldRef = useRef<ScrollFocusTarget | null>(null);
+  const registerFocus = useScreenFocusScroll();
   const isPassword = Boolean(secureTextEntry);
 
+  const handleFocus: TextInputProps["onFocus"] = (e) => {
+    registerFocus(fieldRef.current);
+    onFocus?.(e);
+  };
+
   return (
-    <View style={half && !narrow ? s.half : s.full}>
+    <View ref={fieldRef} style={half && !narrow ? s.half : s.full}>
       <Text style={s.label}>{label}</Text>
       {isPassword ? (
         <View style={[s.passwordBox, !!error && s.inputError]}>
           <TextInput
+            ref={inputRef}
             placeholderTextColor={light.textMuted}
             style={[s.passwordInput, style]}
             secureTextEntry={!revealed}
+            onFocus={handleFocus}
             {...rest}
           />
           <Pressable
@@ -168,8 +327,10 @@ export function Field({
         </View>
       ) : (
         <TextInput
+          ref={inputRef}
           placeholderTextColor={light.textMuted}
           style={[s.input, !!error && s.inputError, style]}
+          onFocus={handleFocus}
           {...rest}
         />
       )}
@@ -279,8 +440,12 @@ export function SecondaryButton(props: {
 // works on Android). sans = 400, sansSemiBold = 600, sansBold = 700.
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: light.pageBg },
-  screenContent: { paddingHorizontal: 20, paddingVertical: 20 },
-  screenContentNarrow: { paddingHorizontal: 14, paddingVertical: 14 },
+  screenContent: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32 },
+  screenContentNarrow: {
+    paddingHorizontal: 14,
+    paddingTop: 14,
+    paddingBottom: 32,
+  },
   column: { width: "100%", maxWidth: 640, alignSelf: "center" },
 
   titleWrap: { marginTop: 18, marginBottom: 14 },
