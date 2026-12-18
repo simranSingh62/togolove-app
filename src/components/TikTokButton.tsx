@@ -7,13 +7,16 @@ import { useT } from "../i18n";
 
 type ConfigResponse = { data: { tiktok_page_url: string } };
 
+const DEFAULT_TIKTOK_URL =
+  "https://www.tiktok.com/@togolove6?_r=1&_t=ZT-9CIVn7CzHKw";
+
 // The TikTok page URL comes from GET /config (contract: tiktok_page_url)
 let cachedUrl: string | null = null;
 
 async function loadTikTokUrl() {
   if (cachedUrl) return cachedUrl;
   const res = await apiRequest<ConfigResponse>("GET", "/config");
-  cachedUrl = res.data.tiktok_page_url;
+  cachedUrl = res.data.tiktok_page_url || DEFAULT_TIKTOK_URL;
   return cachedUrl;
 }
 
@@ -22,15 +25,16 @@ export default function TikTokButton(props: {
   title?: string;
 }) {
   const t = useT();
-  const [url, setUrl] = useState<string | null>(cachedUrl);
+  const [url, setUrl] = useState<string>(cachedUrl ?? DEFAULT_TIKTOK_URL);
 
   useEffect(() => {
     loadTikTokUrl()
-      .then(setUrl)
+      .then((u) => {
+        if (u) setUrl(u);
+      })
       .catch(() => {});
   }, []);
 
-  // No URL from the API = no button (never a dead button)
   if (!url) return null;
 
   const dark = props.variant === "dark";

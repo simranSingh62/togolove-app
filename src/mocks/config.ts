@@ -6,7 +6,7 @@ export const configMock = {
     required_nationality: "TG",
     photos_required: 5,
     max_photo_size_mb: 5,
-    tiktok_page_url: "https://www.tiktok.com/@pascal.prange",
+    tiktok_page_url: "https://www.tiktok.com/@togolove6?_r=1&_t=ZT-9CIVn7CzHKw",
     supported_locales: ["fr", "en"],
     app: {
       android_min_version: "1.0.0",

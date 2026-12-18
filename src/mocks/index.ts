@@ -1,6 +1,7 @@
 import { statusDataFor, submitMock } from "./application";
 import { configMock } from "./config";
 import {
+  blockMatchMock,
   exchangeMatchPhoneMock,
   getMatchMessagesMock,
   getMatchMock,
@@ -143,6 +144,11 @@ export function getMock(
   const phoneMatch = /^\/me\/matches\/(\d+)\/exchange-phone$/.exec(path);
   if (method === "POST" && phoneMatch) {
     return exchangeMatchPhoneMock(Number(phoneMatch[1]));
+  }
+
+  const blockMatch = /^\/me\/matches\/(\d+)\/block$/.exec(path);
+  if (method === "POST" && blockMatch) {
+    return blockMatchMock(Number(blockMatch[1]));
   }
 
   // DELETE /me/devices/{id} (push)

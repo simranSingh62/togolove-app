@@ -8,9 +8,11 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { apiRequest, asApiError } from "../../api/client";
+import { blockMatchPartner } from "../../api/matches";
 import {
   ButtonRow,
   Card,
@@ -36,6 +38,24 @@ export default function MatchDetail() {
   const [message, setMessage] = useState<string | null>(null);
   const [phoneRevealed, setPhoneRevealed] = useState(false);
   const [revealingPhone, setRevealingPhone] = useState(false);
+  const [blockOpen, setBlockOpen] = useState(false);
+  const [blockReason, setBlockReason] = useState("");
+  const [blocking, setBlocking] = useState(false);
+  const [blockError, setBlockError] = useState<string | null>(null);
+
+  async function onConfirmBlock() {
+    if (!match || blocking) return;
+    setBlocking(true);
+    setBlockError(null);
+    try {
+      await blockMatchPartner(match.id, blockReason);
+      router.replace("/matches");
+    } catch (err) {
+      setBlockError(asApiError(err).message || t("match.blockErr"));
+    } finally {
+      setBlocking(false);
+    }
+  }
 
   async function revealUnlockedPhone() {
     if (!match?.phone_unlocked || revealingPhone) return;
@@ -339,6 +359,54 @@ export default function MatchDetail() {
               </Card>
             </>
           )}
+
+          <Card>
+            <View style={styles.safetyActions}>
+              <Pressable
+                onPress={() => router.push("/report")}
+                style={styles.reportBtn}
+                accessibilityRole="button"
+              >
+                <Text style={styles.reportBtnText}>{t("match.reportChat")}</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setBlockOpen((prev) => !prev)}
+                style={styles.blockOutlineBtn}
+                accessibilityRole="button"
+              >
+                <Text style={styles.blockOutlineText}>{t("match.blockBtn")}</Text>
+              </Pressable>
+            </View>
+
+            {blockOpen && (
+              <View style={styles.blockBox}>
+                <Text style={styles.blockTitle}>{t("match.blockTitle")}</Text>
+                <Text style={styles.blockText}>{t("match.blockConfirmText")}</Text>
+                <TextInput
+                  style={styles.blockInput}
+                  value={blockReason}
+                  onChangeText={setBlockReason}
+                  placeholder={t("match.blockReasonPlaceholder")}
+                  placeholderTextColor={light.textMuted}
+                  maxLength={500}
+                />
+                {blockError && <Text style={styles.error}>{blockError}</Text>}
+                <ButtonRow>
+                  <SecondaryButton
+                    title={t("common.cancel")}
+                    onPress={() => {
+                      if (!blocking) setBlockOpen(false);
+                    }}
+                  />
+                  <PrimaryButton
+                    title={t("match.blockConfirmBtn")}
+                    onPress={onConfirmBlock}
+                    disabled={blocking}
+                  />
+                </ButtonRow>
+              </View>
+            )}
+          </Card>
         </>
       )}
     </Screen>
@@ -447,5 +515,72 @@ const styles = StyleSheet.create({
     fontSize: 12,
     textAlign: "center",
     marginTop: 14,
+  },
+  safetyActions: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 12,
+  },
+  reportBtn: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: light.border,
+    backgroundColor: light.background,
+  },
+  reportBtnText: {
+    fontFamily: fonts.sansSemiBold,
+    color: light.textMuted,
+    fontSize: 13,
+  },
+  blockOutlineBtn: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: light.error,
+    backgroundColor: light.errorBg,
+  },
+  blockOutlineText: {
+    fontFamily: fonts.sansSemiBold,
+    color: light.error,
+    fontSize: 13,
+  },
+  blockBox: {
+    marginTop: 14,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: light.error,
+    backgroundColor: light.errorBg,
+    gap: 10,
+  },
+  blockTitle: {
+    fontFamily: fonts.sansBold,
+    color: light.error,
+    fontSize: 15,
+    textAlign: "center",
+  },
+  blockText: {
+    fontFamily: fonts.sans,
+    color: light.text,
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: "center",
+  },
+  blockInput: {
+    backgroundColor: light.white,
+    borderWidth: 1,
+    borderColor: light.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontFamily: fonts.sans,
+    fontSize: 13,
+    color: light.text,
   },
 });

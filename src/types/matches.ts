@@ -23,6 +23,10 @@ export type MatchChatMessage = {
   sender: "me" | "partner";
   sender_name: string;
   body: string;
+  media_type?: "image" | "video" | null;
+  media_mime?: string | null;
+  media_url?: string | null;
+  media_expires_at?: string | null;
   created_at: string;
 };
 

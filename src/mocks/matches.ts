@@ -153,7 +153,11 @@ export function getMatchMessagesMock(id: number) {
   };
 }
 
-export function sendMatchMessageMock(id: number, body: string) {
+export function sendMatchMessageMock(
+  id: number,
+  body: string,
+  media?: { uri: string; kind: "image" | "video"; mimeType: string } | null,
+) {
   find(id);
   const list = mockMessages[id] ?? (mockMessages[id] = []);
   const msg: MatchChatMessage = {
@@ -161,10 +165,25 @@ export function sendMatchMessageMock(id: number, body: string) {
     sender: "me",
     sender_name: "Moi",
     body: body.trim(),
+    ...(media
+      ? {
+          media_type: media.kind,
+          media_mime: media.mimeType,
+          media_url: media.uri,
+          media_expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+        }
+      : {}),
     created_at: new Date().toISOString(),
   };
   list.push(msg);
   return { data: msg };
+}
+
+export function blockMatchMock(id: number) {
+  const m = find(id);
+  m.my_consent = "declined";
+  m.status = "declined";
+  return { data: { blocked: true, match_id: id } };
 }
 
 export function exchangeMatchPhoneMock(id: number) {
