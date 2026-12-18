@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { apiRequest } from "../api/client";
 import {
   ButtonRow,
@@ -134,9 +134,12 @@ function infoFor(
     case "approved":
       return {
         title: t("status.approved.title"),
-        text: `${t("status.approved.text")}${
-          fee ? ` ${t("status.approved.of")} ${money(fee)}` : ""
-        }.`,
+        text:
+          Platform.OS === "ios"
+            ? t("status.approved.iosText")
+            : `${t("status.approved.text")}${
+                fee ? ` ${t("status.approved.of")} ${money(fee)}` : ""
+              }.`,
       };
     case "payment_pending":
       return {
@@ -361,7 +364,8 @@ export default function Status() {
               </View>
             )}
 
-            {data.can_pay &&
+            {Platform.OS !== "ios" &&
+              data.can_pay &&
               (data.status === "approved" || data.status === "payment_pending") && (
               <ButtonRow>
                 <PrimaryButton
@@ -369,6 +373,15 @@ export default function Status() {
                     fee ? `${t("payment.pay")} ${money(fee)}` : t("payment.pay")
                   }
                   onPress={() => router.push("/payment")}
+                />
+              </ButtonRow>
+            )}
+
+            {Platform.OS === "ios" && data.status === "approved" && (
+              <ButtonRow>
+                <SecondaryButton
+                  title={checking ? t("status.checking") : t("profile.refresh")}
+                  onPress={onCheckPayment}
                 />
               </ButtonRow>
             )}

@@ -37,6 +37,8 @@ import {
   LANGUAGE_KEYS,
   LOOKING_KEYS,
   MARITAL_KEYS,
+  normalizeEducationLevel,
+  normalizeLanguages,
   opts,
   RELIGION_KEYS,
   type ProfilePayloadData,
@@ -159,9 +161,9 @@ export default function EditProfile() {
           setChildren(
             p.has_children === true ? "yes" : p.has_children === false ? "no" : null,
           );
-          if (p.education_level) setEducation(p.education_level);
+          if (p.education_level) setEducation(normalizeEducationLevel(p.education_level));
           if (p.religion) setReligion(p.religion);
-          if (Array.isArray(p.languages)) setLanguages(p.languages);
+          if (Array.isArray(p.languages)) setLanguages(normalizeLanguages(p.languages));
           if (p.bio) setBio(p.bio);
           if (p.tiktok_username) setTiktok(p.tiktok_username);
         } else if (me?.data?.address) {

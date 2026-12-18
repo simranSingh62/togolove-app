@@ -1,9 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import * as ScreenCapture from "expo-screen-capture";
 import * as WebBrowser from "expo-web-browser";
-import { type ComponentRef, useCallback, useRef, useState } from "react";
+import { type ComponentRef, useCallback, useEffect, useRef, useState } from "react";
 import {
+  Alert,
   Image,
   KeyboardAvoidingView,
   Linking,
@@ -87,6 +89,22 @@ export default function MatchChatScreen() {
       return () => clearInterval(timer);
     }, [load]),
   );
+
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    if (Platform.OS === "android") {
+      ScreenCapture.preventScreenCaptureAsync().catch(() => {});
+    }
+    const sub = ScreenCapture.addScreenshotListener(() => {
+      Alert.alert(t("match.screenshotWarnTitle"), t("match.screenshotWarnText"));
+    });
+    return () => {
+      sub.remove();
+      if (Platform.OS === "android") {
+        ScreenCapture.allowScreenCaptureAsync().catch(() => {});
+      }
+    };
+  }, [t]);
 
   async function onPickMedia() {
     if (pickingMedia || sending) return;
@@ -236,7 +254,12 @@ export default function MatchChatScreen() {
           </View>
           <View style={styles.headerActions}>
             <Pressable
-              onPress={() => router.push("/report")}
+              onPress={() =>
+                router.push({
+                  pathname: "/report",
+                  params: { matchId: String(matchId), partnerName },
+                } as never)
+              }
               accessibilityRole="button"
             >
               <Text style={styles.reportLink}>{t("match.reportChat")}</Text>
@@ -310,6 +333,7 @@ export default function MatchChatScreen() {
                 </View>
               </View>
             )}
+            <Text style={styles.confidentialSub}>{t("match.confidentialNote")}</Text>
           </View>
 
           <ScrollView
@@ -624,6 +648,13 @@ const styles = StyleSheet.create({
     borderBottomColor: light.border,
     paddingHorizontal: 16,
     paddingVertical: 12,
+  },
+  confidentialSub: {
+    fontFamily: fonts.sansSemiBold,
+    color: light.goldDark,
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 6,
   },
   lockRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   lockText: {

@@ -81,12 +81,40 @@ export function isValidOtp(value: string): boolean {
   return /^\d{6}$/.test(value.trim());
 }
 
+export function normalizeEducationLevel(value: string | null | undefined): string {
+  const raw = (value ?? "").trim();
+  if (!raw) return "";
+  const lower = raw.toLowerCase().replace(/['’]/g, "'");
+  if (lower === "master" || lower.includes("master")) return "master";
+  if (lower === "bachelor" || lower.includes("bachelor") || lower.includes("licence")) return "bachelor";
+  if (lower === "doctorate" || lower.includes("phd") || lower.includes("doctor")) return "doctorate";
+  if (lower === "secondary" || lower.includes("high school") || lower.includes("secondaire")) return "secondary";
+  if (lower === "vocational" || lower.includes("technical") || lower.includes("professionnelle")) return "vocational";
+  return raw;
+}
+
+export function normalizeLanguageCode(code: string): string {
+  const c = code.trim().toLowerCase();
+  return c === "ee" ? "ew" : c;
+}
+
+export function normalizeLanguages(values: readonly string[] | undefined): string[] {
+  if (!values || values.length === 0) return [];
+  return [...new Set(values.map(normalizeLanguageCode).filter(Boolean))];
+}
+
 export function optionLabelWithFallback(
   list: Option<string>[],
   value: string | null | undefined,
 ): string {
   if (!value) return "-";
-  return list.find((o) => o.value === value)?.label ?? value;
+  const norm =
+    list.some((o) => o.value === "ew")
+      ? normalizeLanguageCode(value)
+      : list.some((o) => o.value === "master")
+        ? normalizeEducationLevel(value)
+        : value;
+  return list.find((o) => o.value === norm)?.label ?? value;
 }
 
 export function languagesLabel(
@@ -94,7 +122,9 @@ export function languagesLabel(
   values: readonly string[] | undefined,
 ): string {
   if (!values || values.length === 0) return "-";
-  return values.map((v) => optionLabelWithFallback(list, v)).join(", ");
+  return normalizeLanguages(values)
+    .map((v) => optionLabelWithFallback(list, v))
+    .join(", ");
 }
 
 export function opts<T extends string>(

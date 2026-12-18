@@ -57,6 +57,8 @@ export const en: Record<TranslationKey, string> = {
   "register.resendOtp": "Resend code",
   "register.editDetails": "Edit details",
   "register.haveAccount": "Already have an account?",
+  "register.zeroTolerance":
+    "Zero tolerance: harassment, fake profiles, or sharing/disclosing member photos with friends or any third party results in immediate removal.",
   "forgot.back": "← Log in",
   "forgot.title": "Forgot password",
   "forgot.subtitle": "We will send a 6-digit OTP code to your email",
@@ -263,6 +265,8 @@ export const en: Record<TranslationKey, string> = {
   "status.approved.text":
     "Congratulations! To activate your membership, pay the one-time registration fee",
   "status.approved.of": "of",
+  "status.approved.iosText":
+    "Congratulations! Your application is approved. Instructions to finalize membership onboarding with our team have been sent to your email. Refresh status once activated.",
   "status.paymentPending.title": "Payment in progress",
   "status.active.title": "Membership active",
   "status.rejected.title": "Application refused",
@@ -286,6 +290,9 @@ export const en: Record<TranslationKey, string> = {
   "payment.waitingText":
     "We are waiting for confirmation of your payment. This may take a few moments.",
   "payment.check": "Check payment",
+  "payment.iosConciergeTitle": "Membership Activation",
+  "payment.iosConciergeText":
+    "Your application has been approved by our curation team. Membership activation is finalized offline outside the app via your approval email or Live Support Chat.",
   "payment.simulation": "Simulation (demo): provider result",
   "payment.paidChip": "Paid",
   "payment.failedChip": "Failed",
@@ -360,11 +367,24 @@ export const en: Record<TranslationKey, string> = {
   "match.fileTooLarge": "Selected media exceeds the 20 MB limit.",
   "match.contact": "Contact details",
   "match.privacy": "This information is personal: do not share it.",
+  "match.confidentialNote":
+    "Strict confidentiality (Sec. 4): never screenshot, forward, or share photos received here with friends or anyone else.",
+  "match.screenshotWarnTitle": "Photo Confidentiality",
+  "match.screenshotWarnText":
+    "Screenshotting or sharing another member's photos with friends or third parties is strictly prohibited under our Terms of Use (Section 4) and may result in immediate account removal.",
   "match.expired": "This match has expired.",
   "match.conflict":
     "You have already answered, or this match is no longer available.",
   "report.intro":
     "Describe the problem you ran into. Do not mention your password.",
+  "report.categoryLabel": "Reason for report",
+  "report.cat.photo": "Unauthorized photo sharing / disclosure",
+  "report.cat.harassment": "Harassment or abusive behavior",
+  "report.cat.fake": "Fake profile / impersonation",
+  "report.cat.scam": "Scam or financial solicitation",
+  "report.cat.other": "Other safety concern",
+  "report.alsoBlock": "Also block this user immediately",
+  "report.partnerContext": "Reporting safety issue regarding your match with",
   "report.subject": "Subject",
   "report.message": "Message",
   "report.send": "Send",

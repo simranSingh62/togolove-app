@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { apiRequest, asApiError } from "../../api/client";
 import TikTokButton from "../../components/TikTokButton";
 import {
@@ -108,7 +108,11 @@ export default function Matches() {
           </Text>
           <ButtonRow>
             <PrimaryButton
-              title={t("explore.completePayment")}
+              title={
+                Platform.OS === "ios"
+                  ? t("explore.viewProfile")
+                  : t("explore.completePayment")
+              }
               onPress={() => router.push("/status")}
             />
           </ButtonRow>

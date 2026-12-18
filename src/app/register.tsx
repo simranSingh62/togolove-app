@@ -229,6 +229,10 @@ export default function Register() {
               </Text>
             </CheckRow>
 
+            <View style={styles.notice}>
+              <Text style={styles.noticeText}>{t("register.zeroTolerance")}</Text>
+            </View>
+
             {formError && <Text style={styles.formError}>{formError}</Text>}
 
             <ButtonRow>

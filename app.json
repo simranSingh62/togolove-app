@@ -45,7 +45,9 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "TOGOLOVE accesses your photo library so you can upload profile photos and share photos or videos in private match chats."
+          "photosPermission": "TOGOLOVE accesses your photo library so you can upload profile photos and share photos or videos in private match chats.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ],
       "expo-secure-store",

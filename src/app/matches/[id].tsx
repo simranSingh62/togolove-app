@@ -2,6 +2,7 @@ import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import * as ScreenCapture from "expo-screen-capture";
 import { useCallback, useEffect, useState } from "react";
 import {
+  Alert,
   Image,
   Linking,
   Platform,
@@ -131,14 +132,23 @@ export default function MatchDetail() {
     return () => clearInterval(timer);
   }, [confirmed, load]);
 
-  // Contract rule 6: block screenshots on screens showing partner photos
+  // Protect partner photos: FLAG_SECURE on Android + screenshot warning listener on iOS/Android
+  // (keeps Apple's required physical iPhone Screen Recording un-blacked while enforcing Section 4)
   useEffect(() => {
     if (!confirmed || Platform.OS === "web") return;
-    ScreenCapture.preventScreenCaptureAsync().catch(() => {});
+    if (Platform.OS === "android") {
+      ScreenCapture.preventScreenCaptureAsync().catch(() => {});
+    }
+    const sub = ScreenCapture.addScreenshotListener(() => {
+      Alert.alert(t("match.screenshotWarnTitle"), t("match.screenshotWarnText"));
+    });
     return () => {
-      ScreenCapture.allowScreenCaptureAsync().catch(() => {});
+      sub.remove();
+      if (Platform.OS === "android") {
+        ScreenCapture.allowScreenCaptureAsync().catch(() => {});
+      }
     };
-  }, [confirmed]);
+  }, [confirmed, t]);
 
   async function respond(decision: "accepted" | "declined") {
     setSubmitting(true);
@@ -286,6 +296,7 @@ export default function MatchDetail() {
                   {t("match.confirmedTitle")}
                 </Text>
                 <Text style={styles.muted}>{t("match.confirmedText")}</Text>
+                <Text style={styles.confidentialNote}>{t("match.confidentialNote")}</Text>
 
                 <ButtonRow>
                   <PrimaryButton
@@ -363,7 +374,12 @@ export default function MatchDetail() {
           <Card>
             <View style={styles.safetyActions}>
               <Pressable
-                onPress={() => router.push("/report")}
+                onPress={() =>
+                  router.push({
+                    pathname: "/report",
+                    params: { matchId: String(match.id), partnerName: p.first_name },
+                  } as never)
+                }
                 style={styles.reportBtn}
                 accessibilityRole="button"
               >
@@ -515,6 +531,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     textAlign: "center",
     marginTop: 14,
+  },
+  confidentialNote: {
+    fontFamily: fonts.sansSemiBold,
+    color: light.goldDark,
+    backgroundColor: light.goldSoft,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 11,
+    lineHeight: 16,
+    textAlign: "center",
+    marginTop: 10,
   },
   safetyActions: {
     flexDirection: "row",

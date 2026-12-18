@@ -56,6 +56,8 @@ export const fr = {
   "register.resendOtp": "Renvoyer le code",
   "register.editDetails": "Modifier mes informations",
   "register.haveAccount": "Déjà un compte ?",
+  "register.zeroTolerance":
+    "Tolérance zéro : tout harcèlement, faux profil ou divulgation/partage de photos avec des tiers entraîne une suspension immédiate.",
   "forgot.back": "← Connexion",
   "forgot.title": "Mot de passe oublié",
   "forgot.subtitle": "Nous vous enverrons un code OTP à 6 chiffres par e-mail",
@@ -265,6 +267,8 @@ export const fr = {
   "status.approved.text":
     "Félicitations ! Pour activer votre adhésion, réglez les frais d’inscription uniques",
   "status.approved.of": "de",
+  "status.approved.iosText":
+    "Félicitations ! Votre candidature est approuvée. Les instructions pour finaliser votre adhésion auprès de notre équipe ont été envoyées par e-mail. Actualisez votre statut une fois activé.",
   "status.paymentPending.title": "Paiement en cours",
   "status.active.title": "Adhésion active",
   "status.rejected.title": "Candidature refusée",
@@ -291,6 +295,9 @@ export const fr = {
   "payment.waitingText":
     "Nous attendons la confirmation de votre paiement. Cela peut prendre quelques instants.",
   "payment.check": "Vérifier le paiement",
+  "payment.iosConciergeTitle": "Activation de l’adhésion",
+  "payment.iosConciergeText":
+    "Votre candidature a été approuvée par notre équipe. La finalisation et l’activation de votre adhésion se font hors application via les instructions envoyées par e-mail (ou via notre Chat Support).",
   "payment.simulation": "Simulation (démo) : résultat du prestataire",
   "payment.paidChip": "Payé",
   "payment.failedChip": "Échoué",
@@ -365,11 +372,24 @@ export const fr = {
   "match.fileTooLarge": "Le fichier dépasse la limite de 20 Mo.",
   "match.contact": "Coordonnées",
   "match.privacy": "Ces informations sont personnelles : ne les partagez pas.",
+  "match.confidentialNote":
+    "Confidentialité stricte (Art. 4) : ne capturez ni ne partagez jamais les photos reçues ici avec des amis ou des tiers.",
+  "match.screenshotWarnTitle": "Confidentialité des photos",
+  "match.screenshotWarnText":
+    "La capture et le partage de photos de membres avec des tiers sont strictement interdits par nos conditions d’utilisation (Article 4) et peuvent entraîner la suppression immédiate du compte.",
   "match.expired": "Cette mise en relation a expiré.",
   "match.conflict":
     "Vous avez déjà répondu, ou cette mise en relation n’est plus disponible.",
   "report.intro":
     "Décrivez le problème rencontré. Ne mentionnez pas votre mot de passe.",
+  "report.categoryLabel": "Motif du signalement",
+  "report.cat.photo": "Partage / divulgation non autorisée de photos",
+  "report.cat.harassment": "Harcèlement ou propos abusifs",
+  "report.cat.fake": "Faux profil / usurpation",
+  "report.cat.scam": "Arnaque ou sollicitation d’argent",
+  "report.cat.other": "Autre problème de sécurité",
+  "report.alsoBlock": "Bloquer également cet utilisateur immédiatement",
+  "report.partnerContext": "Signalement concernant votre échange avec",
   "report.subject": "Objet",
   "report.message": "Message",
   "report.send": "Envoyer",
