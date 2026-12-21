@@ -264,24 +264,6 @@ export default function Payment() {
       <PageTitle>{t("payment.title")}</PageTitle>
 
       <Card>
-        {Platform.OS === "ios" ? (
-          <View>
-            <Text style={styles.title}>{t("payment.iosConciergeTitle")}</Text>
-            <Text style={styles.text}>{t("payment.iosConciergeText")}</Text>
-
-            <ButtonRow>
-              <SecondaryButton
-                title={t("profile.refresh")}
-                onPress={onContinue}
-              />
-              <PrimaryButton
-                title={t("supportChat.openBtn")}
-                onPress={() => router.push("/support-chat")}
-              />
-            </ButtonRow>
-          </View>
-        ) : (
-        <>
         {(phase === "idle" || phase === "starting") && (
           <View>
             <Text style={styles.label}>{t("payment.fee")}</Text>
@@ -417,8 +399,6 @@ export default function Payment() {
               <PrimaryButton title={t("common.retry")} onPress={retry} />
             </ButtonRow>
           </View>
-        )}
-        </>
         )}
       </Card>
     </Screen>

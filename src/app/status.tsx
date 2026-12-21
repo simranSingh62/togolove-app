@@ -135,12 +135,9 @@ function infoFor(
     case "approved":
       return {
         title: t("status.approved.title"),
-        text:
-          Platform.OS === "ios"
-            ? t("status.approved.iosText")
-            : `${t("status.approved.text")}${
-                fee ? ` ${t("status.approved.of")} ${money(fee)}` : ""
-              }.`,
+        text: `${t("status.approved.text")}${
+          fee ? ` ${t("status.approved.of")} ${money(fee)}` : ""
+        }.`,
       };
     case "payment_pending":
       return {
@@ -365,8 +362,7 @@ export default function Status() {
               </View>
             )}
 
-            {Platform.OS !== "ios" &&
-              data.can_pay &&
+            {data.can_pay &&
               (data.status === "approved" || data.status === "payment_pending") && (
               <ButtonRow>
                 <PrimaryButton
@@ -374,15 +370,6 @@ export default function Status() {
                     fee ? `${t("payment.pay")} ${money(fee)}` : t("payment.pay")
                   }
                   onPress={() => router.push("/payment")}
-                />
-              </ButtonRow>
-            )}
-
-            {Platform.OS === "ios" && data.status === "approved" && (
-              <ButtonRow>
-                <SecondaryButton
-                  title={checking ? t("status.checking") : t("profile.refresh")}
-                  onPress={onCheckPayment}
                 />
               </ButtonRow>
             )}
